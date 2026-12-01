@@ -39,7 +39,11 @@ def langdetect(
     token_samplers: list[TokenSampler] | None = None,
     low_memory: bool = False,
 ) -> list[tuple[str, float]]:
-    """Per-language proportions, sorted descending; ties broken by a relaxed sampler."""
+    """Per-language proportions, sorted descending; ties broken by a relaxed sampler.
+
+    Several languages are ranked by dictionary lookup, with `DefaultStrategy` when
+    no language wins. A single language is scored with `DefaultStrategy`.
+    """
     if greedy:
         warnings.warn(
             "greedy has no effect on langdetect() and will be removed",
@@ -51,9 +55,11 @@ def langdetect(
     factory = (
         LOW_MEMORY_DICTIONARY_FACTORY if low_memory else DEFAULT_DICTIONARY_FACTORY
     )
-    strategies = (
-        DictionaryLookupStrategy(factory),
-        DefaultStrategy(dictionary_factory=factory),
+    full = DefaultStrategy(dictionary_factory=factory)
+    strategies: tuple[LemmatizationStrategy, ...] = (
+        (full,)
+        if len(validate_lang_input(lang)) == 1
+        else (DictionaryLookupStrategy(factory), full)
     )
 
     list_results: list[tuple[str, float]] = []
@@ -64,7 +70,7 @@ def langdetect(
             ).proportion_in_each_language(text)
 
             list_results = _as_list(results)
-            if len(list_results) == 1 or list_results[0][1] != list_results[1][1]:
+            if _has_winner(list_results):
                 return list_results
     return list_results
 
@@ -72,6 +78,14 @@ def langdetect(
 def _as_list(results: dict[str, float]) -> list[tuple[str, float]]:
     """Sort language detection results descending by score, ``"unk"`` last."""
     return sorted(results.items(), key=lambda item: (item[0] == "unk", -item[1]))
+
+
+def _has_winner(results: list[tuple[str, float]]) -> bool:
+    """A language scores above zero and above the runner-up, ``"unk"`` aside."""
+    scores = [score for code, score in results if code != "unk"]
+    return (
+        bool(scores) and scores[0] > 0 and (len(scores) == 1 or scores[0] != scores[1])
+    )
 
 
 class LanguageDetector:
@@ -159,7 +173,7 @@ class LanguageDetector:
                 list_results = _as_list(
                     self._proportion_in_each_language(text, token_sampler, strategy)
                 )
-                if len(list_results) > 1 and list_results[0][1] != list_results[1][1]:
+                if _has_winner(list_results):
                     return list_results[0][0]
 
         return "unk"

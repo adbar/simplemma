@@ -139,9 +139,10 @@ token recognized in several counts towards each and they need not sum to 1.
 0.5714285714285714
 ```
 
-The `greedy` argument triggers use of the greedier decomposition algorithm
-described above, thus extending word coverage and recall of detection at
-the potential cost of a lesser accuracy.
+In `in_target_language()`, the `greedy` argument triggers use of the greedier
+decomposition algorithm described above, thus extending word coverage and
+recall of detection at the potential cost of a lesser accuracy. In
+`langdetect()` it is deprecated and has no effect.
 
 
 To build your own lemmatizer out of these pieces, see

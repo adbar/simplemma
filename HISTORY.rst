@@ -18,7 +18,9 @@ x.x.x (unreleased)
 - Evaluation and mining move to UD 2.19
 - Language detection ranks by dictionary lookup, with the full strategy only when no language wins,
   samples two-letter words and keeps combining marks inside words (hi, ml):
-  94.6 -> 97.1% (dev) and 93.2 -> 96.8% (test) on UD sentences across all 55 languages, about 2x faster
+  94.6 -> 97.1% (dev) and 93.2 -> 96.8% (test) on UD sentences across all 55 languages, about 2x faster.
+  ``langdetect()`` with a single language keeps the full strategy
+- ``main_language()`` returns ``"unk"`` when no word is recognized, also for a single language
 - Galician function words added to the dictionary (587 adverbs, pronouns, determiners and conjunctions)
 - ``greedy`` on ``langdetect()`` is deprecated, it has no effect
 - Dictionary factories cache 32 languages instead of 8
