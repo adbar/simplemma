@@ -29,6 +29,10 @@ to a `Lemmatizer` and/or `LanguageDetector`:
 0.5714285714285714
 ```
 
+An explicit strategy is used alone. Without one, `LanguageDetector` ranks
+several languages by dictionary lookup first and falls back to
+`DefaultStrategy` when no language wins.
+
 When no strategy finds a lemma, `Lemmatizer` calls its `fallback`, a plain
 `(token, lang) -> str` function that gets the first requested language.
 The default returns the token as-is (lowercased for bg and sk). To raise

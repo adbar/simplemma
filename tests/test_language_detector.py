@@ -65,6 +65,7 @@ def test_langdetect_agrees_with_class(lang: tuple[str, ...], text: str) -> None:
             {"de": 0.4, "en": 0.0, "unk": 0.6},
         ),
         (("cs", "sk"), _CS, None, None, {"cs": 8 / 9, "sk": 3 / 9, "unk": 1 / 9}),
+        ("ko", _KO, None, None, {"ko": 1.0, "unk": 0.0}),
         (
             ("cs", "en"),
             _CS_WIKI,
@@ -94,8 +95,11 @@ def test_proportion_in_each_language(
         (("la",), _LA, 4 / 7, 4 / 7),
         ("la", _LA, 4 / 7, 4 / 7),
         (("en", "de"), "It was a true gift", 1.0, 1.0),
-        # the class looks words up, the function lemmatizes (affix-only word)
-        ("cs", _CS, 8 / 9, 1.0),
+        # several languages: the class looks words up, the function lemmatizes
+        (("cs", "sk"), _CS, 8 / 9, 1.0),
+        # a single language: both use the full strategy
+        ("cs", _CS, 1.0, 1.0),
+        ("ko", _KO, 1.0, 1.0),
     ],
 )
 def test_in_target_language(

@@ -91,8 +91,9 @@ def _has_winner(results: list[tuple[str, float]]) -> bool:
 class LanguageDetector:
     """Language detection via dictionary membership probing.
 
-    Without a `lemmatization_strategy`, tokens are looked up in the dictionaries,
-    and `main_language` falls back to `DefaultStrategy` when no language wins.
+    Without a `lemmatization_strategy`, several languages are ranked by dictionary
+    lookup, and `main_language` falls back to `DefaultStrategy` when no language wins.
+    A single language is scored with `DefaultStrategy`.
     """
 
     __slots__ = ("_lang", "_strategies", "_token_sampler")
@@ -105,11 +106,14 @@ class LanguageDetector:
     ) -> None:
         self._lang = validate_lang_input(lang)
         self._token_sampler = token_sampler
-        self._strategies: tuple[LemmatizationStrategy, ...] = (
-            (DictionaryLookupStrategy(), DefaultStrategy())
-            if lemmatization_strategy is None
-            else (lemmatization_strategy,)
-        )
+        if lemmatization_strategy is not None:
+            self._strategies: tuple[LemmatizationStrategy, ...] = (
+                lemmatization_strategy,
+            )
+        elif len(self._lang) == 1:
+            self._strategies = (DefaultStrategy(),)
+        else:
+            self._strategies = (DictionaryLookupStrategy(), DefaultStrategy())
 
     def proportion_in_each_language(self, text: str) -> dict[str, float]:
         """Per-language share of recognized tokens."""
