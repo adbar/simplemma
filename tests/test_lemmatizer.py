@@ -443,6 +443,7 @@ _INITIAL_CASING_CASES = [
     ("de", "DENIC verwaltet die Domains.", "DENIC"),
     ("de", "IN der Stadt wohnen.", "in"),  # no exact key: lowered
     ("de", "BMW baut Autos.", "BMW"),  # exact key, not Bmw
+    ("de", "MIT dem Auto fahren.", "MIT"),  # self-mapping key wins over mit
     ("es", "CON el perro.", "con"),  # exact key, the dict lowers it
     ("uk", "ЦЕ наш дім.", "це"),
 ]

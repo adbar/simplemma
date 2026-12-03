@@ -239,7 +239,7 @@ morphology rather than a data error.
 | `mk` | Macedonian | 549 | 41 | 0.92 | on UD MK-MTB (test-only treebank, no train split) |
 | `ml` | Malayalam | 746 | 64 | 0.69 | on UD ML-UFAL (small test-only treebank, no train split), experimental |
 | `ms` | Malay | 18 | 4 |  |  |
-| `nb` | Norwegian (Bokmål) | 641 | 140 | 0.95 | on UD NO-Bokmaal |
+| `nb` | Norwegian (Bokmål) | 641 | 140 | 0.96 | on UD NO-Bokmaal |
 | `nl` | Dutch | 370 | 125 | 0.94 | on UD NL-Alpino |
 | `nn` | Norwegian (Nynorsk) | 138 | 36 | 0.94 | on UD NO-Nynorsk |
 | `pl` | Polish | 3,804 | 280 | 0.96 | on UD PL-LFG |

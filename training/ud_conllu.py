@@ -116,6 +116,8 @@ def canon_lemma(lemma: str, form: str, lang: str) -> str:
     for marker in _GOLD_MARKERS.get(lang, ""):
         if marker in lemma:
             lemma = _strip_compound_markers(lemma, _strip_mwt_artifact(form), marker)
+            if marker == "$" and not any(ch.isalpha() for ch in lemma):
+                lemma = _strip_mwt_artifact(form)  # nb/nn write $" for « » '
     suffix = _GOLD_SUFFIXES.get(lang)
     if suffix:
         lemma = lemma.removesuffix(suffix) or lemma

@@ -146,6 +146,7 @@ def test_canon_lemma_strips_compound_separators():
     assert canon_lemma("klooster_orde", "kloosterorde", "de") == "klooster_orde"
     assert canon_lemma("op=staan", "opstaan", "et") == "opstaan"
     assert canon_lemma("$.", ".", "nb") == "."
+    assert canon_lemma('$"', "«", "nn") == "«"
 
 
 def test_canon_lemma_strips_bg_optional_reflexive():

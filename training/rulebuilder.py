@@ -198,13 +198,12 @@ def refine(
     dictionary: dict[str, str],
     prec_min: float = PREC_MIN_DEFAULT,
     support_min: int = SUPPORT_MIN_DEFAULT,
-    max_iters: int = 8,
     fold_accents: bool = False,
 ) -> Rules:
     """Repeatedly drop cells that are imprecise or under-supported once combined.
 
     Combined, a general cell can starve a specific one of its tokens."""
-    for _ in range(max_iters):
+    while True:  # ends: each round drops at least one cell
         rules = build_rules(cells)
         cell_stats, _ = score_cells(rules, dictionary, fold_accents=fold_accents)
         bad = {
@@ -216,7 +215,6 @@ def refine(
         if not bad:
             return rules
         cells = {cell: n for cell, n in cells.items() if cell not in bad}
-    return rules
 
 
 def subsume(rules: Rules, dictionary: dict[str, str]) -> Rules:
