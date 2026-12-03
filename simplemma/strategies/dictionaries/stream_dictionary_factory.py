@@ -80,5 +80,8 @@ class StreamDictionaryFactory(CachingDictionaryFactory):
 
     __slots__ = ()
 
+    def __init__(self, cache_max_size: int = 8) -> None:
+        super().__init__(cache_max_size)
+
     def _get_dictionary_uncached(self, lang: str) -> Mapping[str, str]:
         return StreamMap(lang)

@@ -1,12 +1,30 @@
+import inspect
 import lzma
 
 import pytest
 
-from simplemma.strategies import DefaultDictionaryFactory
+from simplemma.strategies import (
+    DefaultDictionaryFactory,
+    StreamDictionaryFactory,
+    TrieDictionaryFactory,
+)
 from simplemma.strategies.dictionaries import frontcode
 from simplemma.strategies.dictionaries.dictionary_factory import (
     MappingStrToByteString,
 )
+
+
+@pytest.mark.parametrize(
+    "factory, size",
+    [
+        (DefaultDictionaryFactory, 32),
+        (TrieDictionaryFactory, 32),
+        (StreamDictionaryFactory, 8),
+    ],
+)
+def test_cache_max_size_default(factory: type, size: int) -> None:
+    params = inspect.signature(factory).parameters
+    assert params["cache_max_size"].default == size
 
 
 def test_decode_rejects_non_frontcoded_payload() -> None:
@@ -27,7 +45,7 @@ def test_mapping_str_to_bytestring() -> None:
     assert "chats" in mapping
     assert dict(mapping) == {"chats": "chat", "préférées": "préféré"}
     with pytest.raises(KeyError):
-        mapping["unknown"]
+        _ = mapping["unknown"]
 
 
 def test_exceptions() -> None:

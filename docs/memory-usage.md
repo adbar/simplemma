@@ -60,6 +60,7 @@ To force a backend instead of relying on `low_memory=True`, pass it
 explicitly: `DefaultStrategy(dictionary_factory=TrieDictionaryFactory())`
 or `DefaultStrategy(dictionary_factory=StreamDictionaryFactory())`, both
 importable from `simplemma.strategies.dictionaries`.
+`StreamDictionaryFactory` caches 8 languages by default, the other two 32.
 
 For the classes these backends plug into, see
 [Classes and strategies](classes-and-strategies.md).
