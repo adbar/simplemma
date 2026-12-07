@@ -106,8 +106,8 @@ _GOLD_MARKERS = {
     "nl": "_",
     "nn": "$",
 }
-# bg BTB marks an optional reflexive (смея-(се)).
-_GOLD_SUFFIXES = {"bg": "-(се)"}
+# bg BTB marks an optional clitic (смея-(се), ходя-(си)).
+_GOLD_SUFFIXES = {"bg": re.compile(r"-\(\w+\)$")}
 
 
 def canon_lemma(lemma: str, form: str, lang: str) -> str:
@@ -120,7 +120,7 @@ def canon_lemma(lemma: str, form: str, lang: str) -> str:
                 lemma = _strip_mwt_artifact(form)  # nb/nn write $" for « » '
     suffix = _GOLD_SUFFIXES.get(lang)
     if suffix:
-        lemma = lemma.removesuffix(suffix) or lemma
+        lemma = suffix.sub("", lemma) or lemma
     return canonicalize_token(normalize_token(lemma), lang)
 
 
@@ -148,6 +148,18 @@ def ko_gold_lemma(lemma: str, xpos: str) -> str:
     return stem + "다" if last in _KO_PREDICATE_TAGS else stem
 
 
+def lacks_first_part(gold: str, form: str, lang: str) -> bool:
+    """Whether the form lacks the first part of a marked gold lemma, as a
+    separated particle (op_merken for merkte)."""
+    for marker in _GOLD_MARKERS.get(lang, ""):
+        core = gold.strip(marker)
+        if marker in core and not form.lower().startswith(
+            core.split(marker)[0].lower()
+        ):
+            return True
+    return False
+
+
 def _strip_compound_markers(lemma: str, form: str, separator: str) -> str:
     """Strip compound markers from `lemma` unless `form` shows them as content."""
     core = lemma.strip(separator)
@@ -159,7 +171,13 @@ def _strip_compound_markers(lemma: str, form: str, separator: str) -> str:
         head = ""
     if not form.endswith(separator):
         tail = ""
-    return head + core.replace(separator, "") + tail
+    first, *rest = core.split(separator)
+    joined = first
+    for part in rest:
+        if form.lower().startswith(joined.lower() + "-"):
+            joined += "-"  # minister_president as written: minister-president
+        joined += part
+    return head + joined + tail
 
 
 def iter_word_tokens_in_sentences(
@@ -167,7 +185,8 @@ def iter_word_tokens_in_sentences(
 ) -> Iterator[tuple[str, Any]]:
     """Yield (form, token) for word tokens, lowercasing sentence-initial forms.
 
-    Normalizes token["form"] and token["lemma"] in place."""
+    Normalizes token["form"] and token["lemma"] in place, the raw lemma stays in
+    token["gold"]."""
     for tokens in sentences:
         for token in tokens:
             token_id = token["id"]
@@ -177,6 +196,7 @@ def iter_word_tokens_in_sentences(
             token["form"] = normalize_token(_strip_mwt_artifact(token["form"]))
             if lang == "ko" and token.get("xpos"):
                 token["lemma"] = ko_gold_lemma(token["lemma"], token["xpos"])
+            token["gold"] = token["lemma"]
             token["lemma"] = canon_lemma(token["lemma"], token["form"], lang)
             form = token["form"].lower() if token_id == 1 else token["form"]
             yield form, token

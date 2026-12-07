@@ -149,8 +149,18 @@ def test_canon_lemma_strips_compound_separators():
     assert canon_lemma('$"', "«", "nn") == "«"
 
 
-def test_canon_lemma_strips_bg_optional_reflexive():
+def test_canon_lemma_keeps_hyphen_shown_by_form():
+    assert canon_lemma("minister_president", "minister-president", "nl") == (
+        "minister-president"
+    )
+    assert canon_lemma("21_jarig", "21-jarige", "nl") == "21-jarig"
+    assert canon_lemma("1980#luku", "1980-luvun", "fi") == "1980-luku"
+    assert canon_lemma("maahan#muutto", "maahanmuutto-", "fi") == "maahanmuutto"
+
+
+def test_canon_lemma_strips_bg_optional_clitic():
     assert canon_lemma("смея-(се)", "смее", "bg") == "смея"
+    assert canon_lemma("ходя-(си)", "ходи", "bg") == "ходя"
     assert canon_lemma("-(се)", "се", "bg") == "-(се)"
 
 

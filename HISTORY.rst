@@ -20,7 +20,8 @@ x.x.x (unreleased)
 - Correction lists: et participles, nl compounds without underscore, English irregular verbs and street abbreviations,
   two-way swaps become identities (cs, cy, ga, hu, is, nl, sq, sv)
 - Sentence-initial ALL-CAPS dictionary keys are no longer lowercased in ca, de, es, hy, lt, lv, pt and uk (BMW)
-- Evaluation strips gold markers for ar, bg, et, la, nb, nl and nn (README: bg, nb, nn up, nl now includes compounds)
+- Evaluation strips gold markers for ar, bg, et, la, nb, nl and nn (README: bg, nb, nn up, nl now includes compounds),
+  keeping hyphens shown by the form (et, fi, nl)
 - Breaking: ``fallback_lemmatization_strategy`` replaced by ``fallback``, a plain ``(token, lang) -> str`` callable,
   and the ``simplemma.strategies.fallback`` subpackage is removed
 - Breaking: ``ApostropheBoundaryStrategy`` removed, folded into ``DefaultStrategy``

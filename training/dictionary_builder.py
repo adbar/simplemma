@@ -226,15 +226,17 @@ def _ensure_value_selfmaps(mydict: dict[str, str]) -> dict[str, str]:
 
 
 def _apply_build_normalization(mydict: dict[str, str], langcode: str) -> dict[str, str]:
-    """Apply BUILD_NORMALIZATION[langcode]: value fold, script fix, key alias."""
+    """Apply BUILD_NORMALIZATION[langcode]: value fold, script fix, scrub, key alias."""
     entry = BUILD_NORMALIZATION.get(langcode)
     if entry is None:
-        return mydict
+        return _scrub(mydict)
     if entry.value_fold is not None:
         table = entry.value_fold
         mydict = {k: normalize_token(v.translate(table)) for k, v in mydict.items()}
     if entry.value_script_fix is not None:
         mydict = _fix_value_scripts(mydict, entry.value_script_fix)
+    # After the fold, which can make junk, and before junk can claim a folded key.
+    mydict = _scrub(mydict)
     if entry.key_alias is not None:
         mydict = _add_key_aliases(
             mydict, entry.key_alias, drop_original=entry.drop_folded_keys
@@ -287,9 +289,7 @@ def _compose_from_base(
     mydict = {**base, **overrides}
     if overrides:
         LOGGER.info("%s: override layer applied -> %s entries", langcode, len(mydict))
-    # Scrub after the value fold, which can turn an identity into a junk pair.
     mydict = _apply_build_normalization(mydict, langcode)
-    mydict = _scrub(mydict)
     mydict = _ensure_value_selfmaps(mydict)
     # After selfmaps, so identity keys planted for junk values get dropped too.
     # Reviewed overrides outrank the junk predicates.

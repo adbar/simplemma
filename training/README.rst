@@ -31,13 +31,13 @@ are excluded.
 Three exceptions due to treebank annotation:
 
 - Hebrew and Arabic proclitics are scored as pre-split sub-tokens, as the
-  treebanks come segmented. Accuracy is lower on unsegmented input.
+  treebanks come segmented. Accuracy is lower on unsegmented input
 - Gold annotation markers are stripped before scoring, see ``_GOLD_MARKERS``
   and ``_GOLD_SUFFIXES`` in ``ud_conllu.py``. These are compound markers in
   Dutch, Estonian, Finnish, Hungarian and Latin (``klooster_orde``,
   ``sisse_tulek``, ``yli#opisto``, ``el+mond``), Norwegian ``$`` on
-  punctuation, the Arabic PUD dagger alif and the Bulgarian optional
-  reflexive (``смея-(се)``).
+  punctuation, the Arabic PUD dagger alif and Bulgarian optional clitics
+  (``смея-(се)``, ``ходя-(си)``)
 - Korean gold lemmas are morpheme sequences (``주관+하+고``) or bare stems.
   ``ko_gold_lemma`` in ``ud_conllu.py`` cuts them before the first particle,
   ending or copula morpheme and adds 다 to predicate stems. LittlePrince keeps
@@ -188,6 +188,8 @@ agreement on its majority lemma. The lemma must beat the current output by
 nouns, adpositions, participles, underscore-joined lemmas and case-only
 changes are skipped as treebank conventions. Dutch and Estonian compound
 markers are stripped before this step, so these compounds are mined joined.
+Verbs whose form lacks the first part of the gold lemma are skipped, as the
+particle is a separate token (``merkte`` for ``op_merken``).
 Letterless lemmas are skipped as junk. A lowercase form with a cased lemma is skipped
 as a sentence-initial artifact. Existing rows that UD contradicts are
 logged, not changed. Output goes to ``training/output/`` unless

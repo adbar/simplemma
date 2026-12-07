@@ -94,6 +94,14 @@ def test_extract_pairs_mixed_entry_keeps_forms():
     assert list(extract_pairs(entry)) == [("nadar", "nada"), ("nada", "nadas")]
 
 
+def test_extract_pairs_mixed_entry_without_forms_keeps_identity():
+    entry = {
+        "word": "slava",
+        "senses": [{"form_of": [{"word": "slavēt"}]}, {"glosses": ["fame"]}],
+    }
+    assert list(extract_pairs(entry)) == [("slavēt", "slava"), ("slava", "slava")]
+
+
 def test_extract_pairs_skips_meta_tagged_forms():
     """table-tags/inflection-template rows are template headers, not word forms."""
     entry = {

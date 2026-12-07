@@ -1,6 +1,6 @@
 de	's
-21jarig	21-jarige
-23jarig	23-jarige
+21-jarig	21-jarige
+23-jarig	23-jarige
 aan	Aan
 Abraham	Abraham
 Air	Air
@@ -10,7 +10,7 @@ alles	Alles
 als	Als
 Amerikaans-Samoaan	Amerikaans-Samoaan
 Amerikaans-Samoaanse	Amerikaans-Samoaanse
-AngloAfghaans	Anglo-Afghaanse
+Anglo-Afghaans	Anglo-Afghaanse
 Antwerps	Antwerpse
 Arabisch	Arabische
 Arena	Arena
@@ -45,8 +45,8 @@ Brel	Brels
 Browning	Browning
 Brussels	Brusselse
 burgeroorlog	Burgeroorlog
-cdtitel	CD-titel
-cdversie	CD-versie
+cd-titel	CD-titel
+cd-versie	CD-versie
 Che	Che's
 Chinees	Chinees
 Chinese	Chinese
@@ -96,7 +96,7 @@ Geert	Geert
 Gemeenschapscommissie	Gemeenschapscommissie
 Gent	Gent
 getuige	Getuigen
-Golanhoogvlakte	Golan-hoogvlakte
+Golan-hoogvlakte	Golan-hoogvlakte
 Gold	Gold
 Gordijn	Gordijn
 Grondwet	Grondwet
@@ -179,7 +179,7 @@ Oosten	Oosten
 Open	Open
 Oscar	Oscar
 over	Over
-ParijsRoubaix	Parijs-Roubaix
+Parijs-Roubaix	Parijs-Roubaix
 Parijs	Parijse
 Park	Park
 Partij	Partij
@@ -246,7 +246,7 @@ Vereniging	Vereniging
 Viking	Vikings
 Vink	Vink
 Visser	Visser
-Vlaamsnationalistisch	Vlaams-nationalistische
+Vlaams-nationalistisch	Vlaams-nationalistische
 voor	Voor
 Vos	Vos
 Vries	Vries
@@ -551,8 +551,6 @@ brandoffer	brandoffer
 brandofferen	brandofferen
 brandstichter	brandstichter
 brandstichtster	brandstichtster
-uitbreiden	breidde
-uitbreiden	breiden
 Brel	brel
 Brel	brels
 brok	brok
@@ -675,7 +673,7 @@ dwerg	dwerg
 dwergin	dwergin
 Dylan	dylan
 Dylan	dylans
-endergelijke	e.d.
+e.d.	e.d.
 echtbreekster	echtbreekster
 echtbreker	echtbreker
 echtgenoot	echtgenoot
@@ -1228,7 +1226,7 @@ lik	lik
 likken	likken
 Limburg	limburg
 linkerhand	linkerhand
-linksliberaal	links-liberale
+links-liberaal	links-liberale
 lob	lob
 lobben	lobben
 loer	loer
@@ -1256,7 +1254,7 @@ lusten	lusten
 maakster	maakster
 maandagavond	maandagavond
 machinegeweer	machinegeweren
-majoorgeneraal	majoor-generaal
+majoor-generaal	majoor-generaal
 maker	maker
 Marc	marc
 marinebasis	marinebasis
@@ -1283,7 +1281,6 @@ menig	menige
 mensenrechtenactivist	mensenrechtenactivist
 mensenrechtenactiviste	mensenrechtenactiviste
 merk	merk
-opmerken	merkte
 metalen	metalen
 meten	meten
 metselaar	metselaar
@@ -1297,7 +1294,7 @@ weinig	minder
 weinig	mindere
 mineraloge	mineraloge
 mineraloog	mineraloog
-ministerpresident	minister-president
+minister-president	minister-president
 minnaar	minnaar
 minnares	minnares
 weinig	minst
@@ -1346,7 +1343,6 @@ Nederland	nl
 noordoever	noordoever
 nummer	nr
 nummer	nr.
-uitoefenen	oefende
 officieel	officiele
 ofwel	ofwel
 olietanker	olietanker
@@ -1475,7 +1471,7 @@ pantserwagen	pantserwagens
 pap	pap
 papiergeld	papiergeld
 pappen	pappen
-ParijsRoubaix	parijs-roubaix
+Parijs-Roubaix	parijs-roubaix
 parlementverkiezing	parlementsverkiezingen
 patiënt	patienten
 patriarch	patriarch
@@ -1635,7 +1631,6 @@ ruimteschip	ruimteschip
 ruimtevaarder	ruimtevaarder
 ruimtevaarster	ruimtevaarster
 ruiven	ruiven
-oprukken	rukken
 samenstellen	samengesteld
 samenwerken	samenwerken
 schaaf	schaaf
@@ -1705,7 +1700,7 @@ schutterfeest	schuttersfeest
 schutterwezen	schutterswezen
 schuur	schuur
 seconde	sec.
-secretarisgeneraal	secretaris-generaal
+secretaris-generaal	secretaris-generaal
 seksslaaf	seksslaaf
 seksslavin	seksslavin
 sekswerker	sekswerker
@@ -2022,7 +2017,7 @@ uitvoer	uitvoer
 uitvoeren	uitvoeren
 Urbanus	urbanus
 u	uw
-vorigjaar	v.j.
+v.j.	v.j.
 vaart	vaart
 vakbeweging	vakbeweging
 vakcentrale	vakcentrales
