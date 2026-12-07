@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from training.clean_wordlist import write_pairs
+from training.clean_wordlist import table_header_pair, write_pairs
 
 log = logging.getLogger(__name__)
 
@@ -114,6 +114,8 @@ def _extract_pairs_raw(entry: dict[str, Any]) -> Iterator[tuple[str, str]]:
             dropped_junk = True
             continue
         if word_form != word and _CROSS_REFERENCE_TAGS.intersection(tags):
+            continue
+        if table_header_pair(word_form, word, lang_code or ""):
             continue
         for variant in _expand_optional_group(word_form):
             yield (norm_word, _normalize(variant, fold))

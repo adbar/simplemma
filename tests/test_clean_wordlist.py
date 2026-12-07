@@ -109,3 +109,18 @@ def test_read_pairs_raises_on_conflicting_form(tmp_path) -> None:
     path.write_text("acest\taceste\nacela\taceste\n", encoding="utf-8")
     with pytest.raises(ValueError, match="maps to both"):
         clean_wordlist.read_pairs(path)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "lang", "expected"),
+    [
+        ("nominative", "Afrime", "sq", True),
+        ("conjugation", "dzīt", "lv", True),
+        ("nominative", "nominativ", "ro", False),  # a real inflected form
+        ("form", "forma", "pl", False),
+        ("case", "casar", "es", False),  # not a table header
+        ("voice", "voys", "enm", False),  # English: headers are words
+    ],
+)
+def test_table_header_pair(key: str, value: str, lang: str, expected: bool) -> None:
+    assert clean_wordlist.table_header_pair(key, value, lang) is expected

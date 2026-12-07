@@ -206,12 +206,11 @@ def refine(
     while True:  # ends: each round drops at least one cell
         rules = build_rules(cells)
         cell_stats, _ = score_cells(rules, dictionary, fold_accents=fold_accents)
-        bad = {
-            cell
-            for cell in cells
-            if (n := cell_stats.get(cell, [0, 0])[0]) < support_min
-            or 100 * cell_stats[cell][1] / n < prec_min
-        }
+        bad = set()
+        for cell in cells:
+            n, ok = cell_stats.get(cell, (0, 0))
+            if n == 0 or n < support_min or 100 * ok / n < prec_min:
+                bad.add(cell)
         if not bad:
             return rules
         cells = {cell: n for cell, n in cells.items() if cell not in bad}

@@ -71,7 +71,8 @@ Dictionaries
 loads (encoder ``frontcode_encode.py``, decoder
 ``simplemma/strategies/dictionaries/frontcode.py``). Keys are NFC-normalized
 at build time. Per-language normalization and junk filters live in
-``build_lang_config.py``.
+``build_lang_config.py``. English inflection-table headers (nominative,
+conjugation...) are dropped for every language except en and enm.
 
 Two layers: the reviewed override lexicon ``training/overrides/<code>.tsv``
 always wins over the base. The base is the installed dictionary for a
@@ -141,8 +142,9 @@ usual starting point. It is thin on less-resourced languages and noisy.
 1. Download "all word senses" for the language, e.g.
    ``https://kaikki.org/dictionary/Lithuanian/kaikki.org-dictionary-Lithuanian.jsonl``.
 2. ``python3 training/kaikki_to_tsv.py <dump.jsonl> training/lists/lt.txt``.
-   The converter prefers explicit ``form_of``/``alt_of`` relations, falls back
-   to the entry's ``forms`` table, drops known-noisy rows, and emits an
+   The converter yields explicit ``form_of``/``alt_of`` relations, and reads
+   the entry's ``forms`` table unless every sense is such a relation. It drops
+   known-noisy rows and English table headers, and emits an
    identity pair for uninflected headwords. A dropped romanization or
    transliteration does not block that identity. Korean verb and adjective
    forms in 다 also yield their stem (했다 -> 했), so the clitic cells can

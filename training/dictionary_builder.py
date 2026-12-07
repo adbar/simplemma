@@ -20,7 +20,12 @@ from simplemma.strategies.dictionaries.dictionary_factory import (
 from simplemma.tokenizer import simple_tokenizer
 from simplemma.utils import canonicalize_token, normalize_token
 from training.build_lang_config import BUILD_NORMALIZATION, JUNK_ENTRY_PREDICATES
-from training.clean_wordlist import canonicalize, check_field, read_pairs
+from training.clean_wordlist import (
+    canonicalize,
+    check_field,
+    read_pairs,
+    table_header_pair,
+)
 from training.frontcode_encode import _encode as _frontcode_encode
 
 # sw inflection is prefixal, so forms share an ending rather than a start.
@@ -155,14 +160,17 @@ def _script_classes(word: str) -> frozenset[str]:
 def _drop_junk_keys(
     mydict: dict[str, str], langcode: str, keep: Set[str] = frozenset()
 ) -> dict[str, str]:
-    """Drop entries matching JUNK_ENTRY_PREDICATES[langcode], except `keep`."""
+    """Drop table-header entries and those matching JUNK_ENTRY_PREDICATES[langcode],
+    except `keep`."""
     predicate = JUNK_ENTRY_PREDICATES.get(langcode)
-    if predicate is None:
-        return mydict
     out = {
         k: v
         for k, v in mydict.items()
-        if k in keep or not predicate(k, _script_classes(k), _script_classes(v))
+        if k in keep
+        or not (
+            table_header_pair(k, v, langcode)
+            or (predicate and predicate(k, _script_classes(k), _script_classes(v)))
+        )
     }
     if len(out) < len(mydict):
         LOGGER.info(

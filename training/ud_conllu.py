@@ -185,8 +185,8 @@ def iter_word_tokens_in_sentences(
 ) -> Iterator[tuple[str, Any]]:
     """Yield (form, token) for word tokens, lowercasing sentence-initial forms.
 
-    Normalizes token["form"] and token["lemma"] in place, the raw lemma stays in
-    token["gold"]."""
+    Normalizes token["form"] and token["lemma"] in place, the unnormalized lemma
+    stays in token["gold"] (after ko_gold_lemma for ko)."""
     for tokens in sentences:
         for token in tokens:
             token_id = token["id"]
