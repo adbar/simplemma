@@ -24,6 +24,7 @@ from training.ud_conllu import (
     dataset_name,
     discover_treebanks,
     iter_word_tokens,
+    lacks_first_part,
     licensed_treebanks,
 )
 
@@ -59,7 +60,10 @@ def collect_candidates(train_paths: list[Path], lang: str) -> tuple[list[Counts]
     for path in train_paths:
         counts: defaultdict[str, Counter[str]] = defaultdict(Counter)
         for form, token in iter_word_tokens(path, lang):
-            if not any(ch.isalpha() for ch in form):
+            if not any(ch.isalpha() for ch in form) or (
+                token["upos"] in ("VERB", "AUX")
+                and lacks_first_part(token["gold"], form, lang)
+            ):
                 continue
             form = _canon(form, lang)
             counts[form][_canon(token["lemma"], lang)] += 1

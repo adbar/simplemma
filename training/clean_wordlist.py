@@ -45,6 +45,24 @@ def check_field(text: str) -> str | None:
     return None
 
 
+# Wiktionary inflection-table headers that leak in as forms (sq form -> Teuta).
+_TABLE_HEADERS = frozenset(
+    "form forms conjugation declension inflection nominative accusative genitive "
+    "dative vocative ablative locative instrumental definite indefinite singular "
+    "plural masculine feminine neuter gender voice".split()
+)
+_HEADER_LANGS_EXEMPT = frozenset({"en", "enm"})  # the headers are real words there
+
+
+def table_header_pair(key: str, value: str, lang: str) -> bool:
+    """Key is an English table header unrelated to its value (pl form -> forma stays)."""
+    return (
+        lang not in _HEADER_LANGS_EXEMPT
+        and key in _TABLE_HEADERS
+        and value.lower()[:4] != key[:4]
+    )
+
+
 def pair_violation(lemma: str, form: str) -> str | None:
     """Violation reason for a pre-folded layer-file entry, else None."""
     for name, value in (("lemma", lemma), ("form", form)):

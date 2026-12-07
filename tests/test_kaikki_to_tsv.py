@@ -85,6 +85,40 @@ def test_extract_pairs_prefers_senses_over_forms():
     assert list(extract_pairs(entry)) == [("Hund", "Hunde")]
 
 
+def test_extract_pairs_mixed_entry_keeps_forms():
+    entry = {
+        "word": "nada",
+        "senses": [{"form_of": [{"word": "nadar"}]}, {"glosses": ["nothing"]}],
+        "forms": [{"form": "nadas"}],
+    }
+    assert list(extract_pairs(entry)) == [("nadar", "nada"), ("nada", "nadas")]
+
+
+def test_extract_pairs_mixed_entry_without_forms_keeps_identity():
+    entry = {
+        "word": "slava",
+        "senses": [{"form_of": [{"word": "slavēt"}]}, {"glosses": ["fame"]}],
+    }
+    assert list(extract_pairs(entry)) == [("slavēt", "slava"), ("slava", "slava")]
+
+
+def test_extract_pairs_skips_table_headers():
+    entry = {
+        "word": "Teuta",
+        "lang_code": "sq",
+        "senses": [{"glosses": ["a name"]}, {"form_of": [{"word": "Teutë"}]}],
+        "forms": [{"form": "form", "tags": ["definite"]}, {"form": "Teutës"}],
+    }
+    assert list(extract_pairs(entry)) == [("Teutë", "Teuta"), ("Teuta", "Teutës")]
+
+
+def test_extract_pairs_keeps_header_lookalike_forms():
+    forma = {"word": "forma", "lang_code": "pl", "forms": [{"form": "form"}]}
+    assert list(extract_pairs(forma)) == [("forma", "form")]
+    plural = {"word": "plural", "lang_code": "en", "forms": [{"form": "plurals"}]}
+    assert list(extract_pairs(plural)) == [("plural", "plurals")]
+
+
 def test_extract_pairs_skips_meta_tagged_forms():
     """table-tags/inflection-template rows are template headers, not word forms."""
     entry = {

@@ -20,7 +20,12 @@ from simplemma.strategies.dictionaries.dictionary_factory import (
 from simplemma.tokenizer import simple_tokenizer
 from simplemma.utils import canonicalize_token, normalize_token
 from training.build_lang_config import BUILD_NORMALIZATION, JUNK_ENTRY_PREDICATES
-from training.clean_wordlist import canonicalize, check_field, read_pairs
+from training.clean_wordlist import (
+    canonicalize,
+    check_field,
+    read_pairs,
+    table_header_pair,
+)
 from training.frontcode_encode import _encode as _frontcode_encode
 
 # sw inflection is prefixal, so forms share an ending rather than a start.
@@ -155,14 +160,17 @@ def _script_classes(word: str) -> frozenset[str]:
 def _drop_junk_keys(
     mydict: dict[str, str], langcode: str, keep: Set[str] = frozenset()
 ) -> dict[str, str]:
-    """Drop entries matching JUNK_ENTRY_PREDICATES[langcode], except `keep`."""
+    """Drop table-header entries and those matching JUNK_ENTRY_PREDICATES[langcode],
+    except `keep`."""
     predicate = JUNK_ENTRY_PREDICATES.get(langcode)
-    if predicate is None:
-        return mydict
     out = {
         k: v
         for k, v in mydict.items()
-        if k in keep or not predicate(k, _script_classes(k), _script_classes(v))
+        if k in keep
+        or not (
+            table_header_pair(k, v, langcode)
+            or (predicate and predicate(k, _script_classes(k), _script_classes(v)))
+        )
     }
     if len(out) < len(mydict):
         LOGGER.info(
@@ -226,15 +234,17 @@ def _ensure_value_selfmaps(mydict: dict[str, str]) -> dict[str, str]:
 
 
 def _apply_build_normalization(mydict: dict[str, str], langcode: str) -> dict[str, str]:
-    """Apply BUILD_NORMALIZATION[langcode]: value fold, script fix, key alias."""
+    """Apply BUILD_NORMALIZATION[langcode]: value fold, script fix, scrub, key alias."""
     entry = BUILD_NORMALIZATION.get(langcode)
     if entry is None:
-        return mydict
+        return _scrub(mydict)
     if entry.value_fold is not None:
         table = entry.value_fold
         mydict = {k: normalize_token(v.translate(table)) for k, v in mydict.items()}
     if entry.value_script_fix is not None:
         mydict = _fix_value_scripts(mydict, entry.value_script_fix)
+    # After the fold, which can make junk, and before junk can claim a folded key.
+    mydict = _scrub(mydict)
     if entry.key_alias is not None:
         mydict = _add_key_aliases(
             mydict, entry.key_alias, drop_original=entry.drop_folded_keys
@@ -287,7 +297,6 @@ def _compose_from_base(
     mydict = {**base, **overrides}
     if overrides:
         LOGGER.info("%s: override layer applied -> %s entries", langcode, len(mydict))
-    mydict = _scrub(mydict)
     mydict = _apply_build_normalization(mydict, langcode)
     mydict = _ensure_value_selfmaps(mydict)
     # After selfmaps, so identity keys planted for junk values get dropped too.

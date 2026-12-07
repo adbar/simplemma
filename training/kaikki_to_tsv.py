@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from training.clean_wordlist import write_pairs
+from training.clean_wordlist import table_header_pair, write_pairs
 
 log = logging.getLogger(__name__)
 
@@ -93,7 +93,10 @@ def _extract_pairs_raw(entry: dict[str, Any]) -> Iterator[tuple[str, str]]:
                 yield (_normalize(ref_word, fold), norm_word)
                 found_relation = True
 
-    if found_relation:
+    # Mixed entries (a form-of sense next to real senses) keep their forms.
+    if found_relation and all(
+        s.get("form_of") or s.get("alt_of") for s in entry.get("senses", ())
+    ):
         return
     if any(t.get("name") in _FORM_TEMPLATES for t in entry.get("head_templates", ())):
         return
@@ -112,6 +115,8 @@ def _extract_pairs_raw(entry: dict[str, Any]) -> Iterator[tuple[str, str]]:
             continue
         if word_form != word and _CROSS_REFERENCE_TAGS.intersection(tags):
             continue
+        if table_header_pair(word_form, word, lang_code or ""):
+            continue
         for variant in _expand_optional_group(word_form):
             yield (norm_word, _normalize(variant, fold))
         yielded_form = True
@@ -121,7 +126,7 @@ def _extract_pairs_raw(entry: dict[str, Any]) -> Iterator[tuple[str, str]]:
 
 
 def extract_pairs(entry: dict[str, Any]) -> Iterator[tuple[str, str]]:
-    """Yield unique (lemma, word_form) pairs, preferring form_of/alt_of over forms.
+    """Yield unique (lemma, word_form) pairs, form_of/alt_of links before forms.
 
     Duplicates must not count as extra attestations downstream."""
     pairs = dict.fromkeys(_extract_pairs_raw(entry))
