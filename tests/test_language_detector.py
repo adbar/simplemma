@@ -13,7 +13,8 @@ _CS_WIKI = '"Moderní studie narazily na několik tajemství." Extracted from Wi
 _GIBBERISH = "Nztruedg nsüplke deutsches weiter bgfnki gtrpinadsc."
 _LA = "opera post physica posita (τὰ μετὰ τὰ φυσικά)"
 # no dictionary key matches (ko particles), only the full strategy recognizes it
-_KO = "대륙과의 왕래가 불가능하게 된 것이다."
+_KO = "대륙과의 왕래가 불가능해진 것이다."
+_UK = "мʼясо і пʼять"
 
 
 @pytest.mark.parametrize(
@@ -65,7 +66,9 @@ def test_langdetect_agrees_with_class(lang: tuple[str, ...], text: str) -> None:
             {"de": 0.4, "en": 0.0, "unk": 0.6},
         ),
         (("cs", "sk"), _CS, None, None, {"cs": 8 / 9, "sk": 3 / 9, "unk": 1 / 9}),
-        ("ko", _KO, None, None, {"ko": 1.0, "unk": 0.0}),
+        ("ko", _KO, None, None, {"ko": 0.75, "unk": 0.25}),
+        # U+02BC is a letter: kept in tokens, folded by the lookup
+        (("uk", "ru"), _UK, None, None, {"uk": 1.0, "ru": 0.0, "unk": 0.0}),
         (
             ("cs", "en"),
             _CS_WIKI,
@@ -88,25 +91,53 @@ def test_proportion_in_each_language(
     assert detector.proportion_in_each_language(text) == expected
 
 
+def test_langs_outer_matches_tokens_outer() -> None:
+    detector = LanguageDetector(("de", "en", "cs", "sk", "ko"))
+    texts = ("The quick brown fox jumps over the lazy dog.", _CS, _KO, _GIBBERISH, "")
+    for strategy in detector._strategies:
+        for text in texts:
+            tokens = detector._token_sampler.sample_text(text)
+            if not tokens:
+                expected: dict[str, float] = {"unk": 1}
+            else:
+                hits = [
+                    {
+                        lang
+                        for lang in detector._lang
+                        if strategy.get_lemma(t, lang) is not None
+                    }
+                    for t in tokens
+                ]
+                expected = {
+                    lang: sum(lang in h for h in hits) / len(tokens)
+                    for lang in detector._lang
+                }
+                expected["unk"] = sum(not h for h in hits) / len(tokens)
+            result = detector._proportion_in_each_language(
+                text, detector._token_sampler, strategy
+            )
+            assert result == expected
+
+
 @pytest.mark.parametrize(
-    "lang, text, by_class, by_function",
+    "lang, text, expected",
     [
-        ("en", "", 0, 0),
-        (("la",), _LA, 4 / 7, 4 / 7),
-        ("la", _LA, 4 / 7, 4 / 7),
-        (("en", "de"), "It was a true gift", 1.0, 1.0),
-        # several languages: the class looks words up, the function lemmatizes
-        (("cs", "sk"), _CS, 8 / 9, 1.0),
-        # a single language: both use the full strategy
-        ("cs", _CS, 1.0, 1.0),
-        ("ko", _KO, 1.0, 1.0),
+        ("en", "", 0),
+        (("la",), _LA, 4 / 7),
+        ("la", _LA, 4 / 7),
+        (("en", "de"), "It was a true gift", 1.0),
+        (("cs", "sk"), _CS, 1.0),
+        (("ko", "en"), _KO, 0.75),
+        ("cs", _CS, 1.0),
+        ("ko", _KO, 0.75),
+        ("uk", _UK, 1.0),
     ],
 )
 def test_in_target_language(
-    lang: str | tuple[str, ...], text: str, by_class: float, by_function: float
+    lang: str | tuple[str, ...], text: str, expected: float
 ) -> None:
-    assert LanguageDetector(lang=lang).proportion_in_target_languages(text) == by_class
-    assert in_target_language(text, lang=lang) == by_function
+    assert LanguageDetector(lang=lang).proportion_in_target_languages(text) == expected
+    assert in_target_language(text, lang=lang) == expected
 
 
 def test_in_target_language_custom_sampler() -> None:
@@ -117,7 +148,7 @@ def test_in_target_language_custom_sampler() -> None:
 
 
 _EMPTY_SECOND = [MostCommonTokenSampler(), CustomTokenSampler(6)]
-_KO_EN = [("ko", 1.0), ("en", 0.0), ("unk", 0.0)]
+_KO_EN = [("ko", 0.75), ("en", 0.0), ("unk", 0.25)]
 
 
 @pytest.mark.parametrize(
@@ -129,9 +160,9 @@ _KO_EN = [("ko", 1.0), ("en", 0.0), ("unk", 0.0)]
         # an empty sample from a later sampler does not end the search
         (("ko", "en"), _KO, _EMPTY_SECOND, False, _KO_EN),
         # one language has nothing to rank, the full strategy scores it
-        ("ko", _KO, None, False, [("ko", 1.0), ("unk", 0.0)]),
-        ("ko", _KO, None, True, [("ko", 1.0), ("unk", 0.0)]),
-        (("ko",), _KO, None, False, [("ko", 1.0), ("unk", 0.0)]),
+        ("ko", _KO, None, False, [("ko", 0.75), ("unk", 0.25)]),
+        ("ko", _KO, None, True, [("ko", 0.75), ("unk", 0.25)]),
+        (("ko",), _KO, None, False, [("ko", 0.75), ("unk", 0.25)]),
         # no winner anywhere: the last pass is returned
         (
             ("de", "en"),
@@ -140,8 +171,8 @@ _KO_EN = [("ko", 1.0), ("en", 0.0), ("unk", 0.0)]
             False,
             [("de", 0.0), ("en", 0.0), ("unk", 1.0)],
         ),
-        # a tie with "unk" is a win, the relaxed sampler (de 1.0) is not tried
-        ("de", "und zz", None, False, [("de", 0.5), ("unk", 0.5)]),
+        # a tie with "unk" is a win, the relaxed sampler (de 2/3) is not tried
+        ("de", "und zz Haus", None, False, [("de", 0.5), ("unk", 0.5)]),
     ],
 )
 def test_langdetect(

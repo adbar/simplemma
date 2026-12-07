@@ -79,6 +79,14 @@ def test_langdetect_low_memory_matches_default() -> None:
     )
 
 
+def test_langdetect_low_memory_skips_the_default_backend() -> None:
+    # no lookup winner, so both passes run
+    before = DEFAULT_DICTIONARY_FACTORY._get_dictionary.cache_info()
+    langdetect("대륙과의 왕래가 불가능해진 것이다.", ("ko", "en"), low_memory=True)
+    after = DEFAULT_DICTIONARY_FACTORY._get_dictionary.cache_info()
+    assert (after.hits, after.misses) == (before.hits, before.misses)
+
+
 def test_both_backends_expose_the_same_mapping_interface() -> None:
     """Both backends expose items() as a sized, re-iterable view."""
     for factory in (DEFAULT_DICTIONARY_FACTORY, LOW_MEMORY_DICTIONARY_FACTORY):

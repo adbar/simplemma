@@ -18,18 +18,23 @@ x.x.x (unreleased)
 - Evaluation and mining move to UD 2.19
 - Language detection ranks several languages by dictionary lookup, with the full strategy only when no language wins
 - A single language keeps the full strategy, in ``langdetect()`` and ``LanguageDetector``
-- Token sampling keeps two-letter words
+- Token samplers keep two-letter words and single non-ASCII letters (à, в)
+- Token sampling normalizes text to NFC first
+- Token sampling drops stress marks that NFC leaves on Cyrillic letters (столи́ца)
 - Token sampling keeps combining marks inside words (hi, ml)
-- Detection accuracy on UD sentences across all 55 languages: 94.6 -> 97.1% (dev) and 93.2 -> 96.8% (test), about 2x faster
+- Detection accuracy on UD sentences across all 55 languages: 94.6 -> 97.2% (dev) and 93.2 -> 96.9% (test), about 2x faster
 - ``main_language()`` returns ``"unk"`` when no word is recognized, also for a single language
 - Galician function words added to the dictionary (568 adverbs, pronouns, determiners and conjunctions)
 - Default and trie dictionary factories cache 32 languages instead of 8
 - Breaking: ``fallback_lemmatization_strategy`` replaced by ``fallback``, a plain ``(token, lang) -> str`` callable,
   and the ``simplemma.strategies.fallback`` subpackage is removed
 - Breaking: ``ApostropheBoundaryStrategy`` removed, folded into ``DefaultStrategy``
-- Breaking: ``LanguageDetector`` without a strategy scores several languages by dictionary lookup,
-  pass ``lemmatization_strategy=DefaultStrategy()`` for the previous scores
+- Breaking: ``LanguageDetector`` without a strategy scores several languages by dictionary lookup
+  in ``proportion_in_each_language()``, pass ``lemmatization_strategy=DefaultStrategy()`` for the previous scores
 - Breaking: ``greedy`` on ``langdetect()`` has no effect and is deprecated
+- Breaking: ``RELAXED_SPLIT_INPUT`` removed, ``RelaxedMostCommonTokenSampler`` splits text like the default sampler (no digits or hyphens)
+- Breaking: custom ``TokenSampler`` implementations must return NFC tokens,
+  the detector no longer normalizes them
 - Breaking: the ``defaultprefixes`` module is merged into ``prefix_decomposition``
 
 

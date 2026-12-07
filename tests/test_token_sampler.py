@@ -23,15 +23,27 @@ from .conftest import CustomTokenSampler
             "Efgh Efgh ijkl mn",
             ["Efgh"],
         ),
+        # no capitalization filter
         (
             RelaxedMostCommonTokenSampler(),
             "ABCD Efgh ijkl mn",
-            ["ABCD", "Efgh", "ijkl"],
+            ["ABCD", "Efgh", "ijkl", "mn"],
         ),
+        (RelaxedMostCommonTokenSampler(), "état-major 2024", ["état", "major"]),
         (CustomTokenSampler(4), "ABCD Efgh ijkl mn", []),
         # combining marks stay inside the word
         (MostCommonTokenSampler(), "नमस्ते दुनिया", ["नमस्ते", "दुनिया"]),
         (RelaxedMostCommonTokenSampler(), "नमस्ते दुनिया", ["नमस्ते", "दुनिया"]),
+        # single letters only outside ASCII, NFD input is composed first
+        (MostCommonTokenSampler(), "à é ça x", ["à", "é", "ça"]),
+        (MostCommonTokenSampler(), "à é ça x", ["à", "é", "ça"]),
+        (MostCommonTokenSampler(), "в à1 _é", ["в"]),
+        # stress marks NFC leaves are dropped, a composable и + grave stays ѝ
+        (
+            MostCommonTokenSampler(),
+            "столи́ца краї́ни ѝ",
+            ["столица", "країни", "ѝ"],
+        ),
         # 2 of 3 capitalized is under the 0.8 threshold, so they are removed
         (MostCommonTokenSampler(), "ABCD Efgh ijkl mn o", ["ijkl", "mn"]),
         # 4 of 4 capitalized meets the threshold, so they are kept

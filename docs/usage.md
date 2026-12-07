@@ -144,9 +144,9 @@ decomposition algorithm described above, thus extending word coverage and
 recall of detection at the potential cost of a lesser accuracy. In
 `langdetect()` it is deprecated and has no effect.
 
-Dictionaries stay cached for up to 32 languages. Detection over more
-languages reloads them on each pass. This is slowest when no language wins
-and every pass runs.
+Dictionaries stay cached for up to 32 languages, or 8 with
+`low_memory=True`. Detection over more languages reloads them on each
+pass. This is slowest when no language wins and every pass runs.
 
 
 To build your own lemmatizer out of these pieces, see

@@ -2,21 +2,13 @@
 
 import warnings
 
-from .strategies import (
-    DefaultStrategy,
-    DictionaryLookupStrategy,
-    LemmatizationStrategy,
-)
-from .strategies.dictionaries import (
-    DEFAULT_DICTIONARY_FACTORY,
-    LOW_MEMORY_DICTIONARY_FACTORY,
-)
+from .strategies import DefaultStrategy, LemmatizationStrategy
 from .token_sampler import (
     MostCommonTokenSampler,
     RelaxedMostCommonTokenSampler,
     TokenSampler,
 )
-from .utils import normalize_token, validate_lang_input
+from .utils import validate_lang_input
 
 
 def in_target_language(
@@ -52,14 +44,8 @@ def langdetect(
         )
     if token_samplers is None:
         token_samplers = [MostCommonTokenSampler(), RelaxedMostCommonTokenSampler()]
-    factory = (
-        LOW_MEMORY_DICTIONARY_FACTORY if low_memory else DEFAULT_DICTIONARY_FACTORY
-    )
-    full = DefaultStrategy(dictionary_factory=factory)
-    strategies: tuple[LemmatizationStrategy, ...] = (
-        (full,)
-        if len(validate_lang_input(lang)) == 1
-        else (DictionaryLookupStrategy(factory), full)
+    strategies = _passes(
+        validate_lang_input(lang), DefaultStrategy(low_memory=low_memory)
     )
 
     list_results: list[tuple[str, float]] = []
@@ -73,6 +59,12 @@ def langdetect(
             if _has_winner(list_results):
                 return list_results
     return list_results
+
+
+def _passes(
+    lang: tuple[str, ...], full: DefaultStrategy
+) -> tuple[LemmatizationStrategy, ...]:
+    return (full,) if len(lang) == 1 else (full._dictionary_lookup, full)
 
 
 def _as_list(results: dict[str, float]) -> list[tuple[str, float]]:
@@ -93,7 +85,8 @@ class LanguageDetector:
 
     Without a `lemmatization_strategy`, several languages are ranked by dictionary
     lookup, and `main_language` falls back to `DefaultStrategy` when no language wins.
-    A single language is scored with `DefaultStrategy`.
+    `proportion_in_each_language` returns the lookup scores without that fallback.
+    `proportion_in_target_languages` and a single language use `DefaultStrategy`.
     """
 
     __slots__ = ("_lang", "_strategies", "_token_sampler")
@@ -106,14 +99,11 @@ class LanguageDetector:
     ) -> None:
         self._lang = validate_lang_input(lang)
         self._token_sampler = token_sampler
-        if lemmatization_strategy is not None:
-            self._strategies: tuple[LemmatizationStrategy, ...] = (
-                lemmatization_strategy,
-            )
-        elif len(self._lang) == 1:
-            self._strategies = (DefaultStrategy(),)
-        else:
-            self._strategies = (DictionaryLookupStrategy(), DefaultStrategy())
+        self._strategies = (
+            _passes(self._lang, DefaultStrategy())
+            if lemmatization_strategy is None
+            else (lemmatization_strategy,)
+        )
 
     def proportion_in_each_language(self, text: str) -> dict[str, float]:
         """Per-language share of recognized tokens."""
@@ -128,7 +118,7 @@ class LanguageDetector:
         strategy: LemmatizationStrategy,
     ) -> dict[str, float]:
         """Per-language proportions, looping languages outermost to load each once."""
-        tokens = [normalize_token(token) for token in token_sampler.sample_text(text)]
+        tokens = token_sampler.sample_text(text)
 
         total_tokens = len(tokens)
         if total_tokens == 0:
@@ -153,10 +143,9 @@ class LanguageDetector:
         if len(tokens) == 0:
             return 0
 
-        strategy = self._strategies[0]
+        strategy = self._strategies[-1]
         in_target = 0
         for token in tokens:
-            token = normalize_token(token)
             for lang_code in self._lang:
                 if strategy.get_lemma(token, lang_code) is not None:
                     in_target += 1
