@@ -44,6 +44,8 @@ from .conftest import CustomTokenSampler
             "столи́ца краї́ни ѝ",
             ["столица", "країни", "ѝ"],
         ),
+        # dropping the acute lets и + breve compose to й
+        (MostCommonTokenSampler(), "и́̆", ["й"]),
         # 2 of 3 capitalized is under the 0.8 threshold, so they are removed
         (MostCommonTokenSampler(), "ABCD Efgh ijkl mn o", ["ijkl", "mn"]),
         # 4 of 4 capitalized meets the threshold, so they are kept

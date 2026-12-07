@@ -61,6 +61,8 @@ explicitly: `DefaultStrategy(dictionary_factory=TrieDictionaryFactory())`
 or `DefaultStrategy(dictionary_factory=StreamDictionaryFactory())`, both
 importable from `simplemma.strategies.dictionaries`.
 `StreamDictionaryFactory` caches 8 languages by default, the other two 32.
+With the default factory, the 8 largest dictionaries peak at about 1.5 GB
+and the 32 largest at about 2.8 GB. Pass a smaller `cache_max_size` to cap it.
 
 For the classes these backends plug into, see
 [Classes and strategies](classes-and-strategies.md).

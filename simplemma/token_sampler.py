@@ -43,8 +43,8 @@ class BaseTokenSampler(ABC, TokenSampler):
 
     def sample_text(self, text: str) -> list[str]:
         text = unicodedata.normalize("NFC", text)
-        if "́" in text or "̀" in text:
-            text = text.translate(_STRESS_MARKS)
+        if "\u0301" in text or "\u0300" in text:
+            text = unicodedata.normalize("NFC", text.translate(_STRESS_MARKS))
         return self.sample_tokens(self._tokenizer.split_text(text))
 
 
