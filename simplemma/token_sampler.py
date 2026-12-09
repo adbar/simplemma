@@ -45,7 +45,9 @@ class BaseTokenSampler(ABC, TokenSampler):
         text = unicodedata.normalize("NFC", text)
         if "\u0301" in text or "\u0300" in text:
             text = unicodedata.normalize("NFC", text.translate(_STRESS_MARKS))
-        return self.sample_tokens(self._tokenizer.split_text(text))
+        # numeric symbols (½, Ⅻ) would match every language
+        tokens = self._tokenizer.split_text(text)
+        return self.sample_tokens(t for t in tokens if not t.isnumeric())
 
 
 class MostCommonTokenSampler(BaseTokenSampler):

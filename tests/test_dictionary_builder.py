@@ -583,6 +583,28 @@ def test_compose_keeps_override_entries_from_junk_filter(tmp_path) -> None:
     assert "rádost" not in out
 
 
+def test_compose_is_idempotent_on_value_folded_identities(tmp_path) -> None:
+    """A he geresh identity folds to a letterless pair, dropped on the first pass."""
+    base = {"׳": "׳", "בית": "בית"}
+    out = dictionary_builder._compose_from_base(base, "he", overrides_dir=tmp_path)
+    assert "׳" not in out
+    assert dictionary_builder._compose_from_base(out, "he", tmp_path) == out
+
+
+@pytest.mark.parametrize(
+    "lang, base, alias, value",
+    [
+        ("uk", {"ру́ки": "-и", "руки́": "рука"}, "руки", "рука"),  # drop_folded_keys
+        ("ru", {"сёлё": "-е", "сёле": "село"}, "селе", "село"),  # alias only
+    ],
+)
+def test_compose_junk_entry_does_not_claim_folded_key(
+    tmp_path, lang, base, alias, value
+) -> None:
+    out = dictionary_builder._compose_from_base(base, lang, overrides_dir=tmp_path)
+    assert out[alias] == value
+
+
 def test_clean_base_drops_junk_keys_keeps_values() -> None:
     d = {
         "dogs": "dog",

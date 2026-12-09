@@ -38,6 +38,8 @@ from .conftest import CustomTokenSampler
         (MostCommonTokenSampler(), "à é ça x", ["à", "é", "ça"]),
         (MostCommonTokenSampler(), "à é ça x", ["à", "é", "ça"]),
         (MostCommonTokenSampler(), "в à1 _é", ["в"]),
+        # numeric symbols are dropped, letters around them are kept
+        (MostCommonTokenSampler(), "½ Ⅻ ¾¾¾ m² ʼ", ["m²", "ʼ"]),
         # stress marks NFC leaves are dropped, a composable и + grave stays ѝ
         (
             MostCommonTokenSampler(),

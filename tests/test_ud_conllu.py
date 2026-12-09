@@ -142,7 +142,26 @@ def test_canon_lemma_strips_compound_separators():
     assert canon_lemma("yli#opisto", "yliopisto", "fi") == "yliopisto"
     assert canon_lemma("sisse_tulek", "sissetulek", "et") == "sissetulek"
     assert canon_lemma("el+mond", "elmond", "hu") == "elmond"
-    assert canon_lemma("klooster_orde", "kloosterorde", "nl") == "klooster_orde"
+    assert canon_lemma("klooster_orde", "kloosterorde", "nl") == "kloosterorde"
+    assert canon_lemma("klooster_orde", "kloosterorde", "de") == "klooster_orde"
+    assert canon_lemma("op=staan", "opstaan", "et") == "opstaan"
+    assert canon_lemma("$.", ".", "nb") == "."
+    assert canon_lemma('$"', "«", "nn") == "«"
+
+
+def test_canon_lemma_keeps_hyphen_shown_by_form():
+    assert canon_lemma("minister_president", "minister-president", "nl") == (
+        "minister-president"
+    )
+    assert canon_lemma("21_jarig", "21-jarige", "nl") == "21-jarig"
+    assert canon_lemma("1980#luku", "1980-luvun", "fi") == "1980-luku"
+    assert canon_lemma("maahan#muutto", "maahanmuutto-", "fi") == "maahanmuutto"
+
+
+def test_canon_lemma_strips_bg_optional_clitic():
+    assert canon_lemma("смея-(се)", "смее", "bg") == "смея"
+    assert canon_lemma("ходя-(си)", "ходи", "bg") == "ходя"
+    assert canon_lemma("-(се)", "се", "bg") == "-(се)"
 
 
 def test_canon_lemma_folds_apostrophes_like_the_runtime():

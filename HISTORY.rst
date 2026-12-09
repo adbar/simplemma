@@ -16,13 +16,21 @@ x.x.x (unreleased)
 - Correction lists fixed and extended for 26 languages, largest gains for is, gd and ru
 - Correction lists and sentence starters only use CC BY, CC BY-SA, CC0 and public-domain treebanks, plus CC BY-NC-SA for grc and la (#191)
 - Evaluation and mining move to UD 2.19
+- Wiktionary refresh: ar and sq rebuilt (sq 0.71 -> 0.82), he, hbs, hu, hy, lv, mk, pl, ru and uk extended
+- English inflection-table headers dropped from Wiktionary data (sq form -> Teuta, lv conjugation -> dzīt),
+  31 keys in cs, cy, el, hu, is, la, lv, sl and sq
+- Correction lists: et participles, nl compounds without underscore, English irregular verbs and street abbreviations,
+  two-way swaps become identities (cs, cy, ga, hu, is, nl, sq, sv)
+- Sentence-initial ALL-CAPS dictionary keys are no longer lowercased in ca, de, es, hy, lt, lv, pt and uk (BMW)
+- Evaluation strips gold markers for ar, bg, et, la, nb, nl and nn (README: bg, nb, nn up, nl now includes compounds),
+  keeping hyphens shown by the form (et, fi, nl)
 - Language detection ranks several languages by dictionary lookup, with the full strategy only when no language wins
 - A single language keeps the full strategy, in ``langdetect()`` and ``LanguageDetector``
 - Token samplers keep two-letter words and single non-ASCII letters (à, в)
 - Token sampling normalizes text to NFC first
-- Token sampling drops stress marks that NFC leaves on Cyrillic letters (столи́ца)
+- Token sampling drops the U+0300/U+0301 stress marks NFC leaves (столи́ца)
 - Token sampling keeps combining marks inside words (hi, ml)
-- Detection accuracy on UD sentences across all 55 languages: 94.6 -> 97.2% (dev) and 93.2 -> 96.9% (test), about 2x faster
+- Detection accuracy on UD sentences across all 55 languages: 94.5 -> 97.2% (dev) and 93.1 -> 96.9% (test), about 2x faster
 - ``main_language()`` returns ``"unk"`` when no word is recognized, also for a single language
 - Galician function words added to the dictionary (568 adverbs, pronouns, determiners and conjunctions)
 - Default and trie dictionary factories cache 32 languages instead of 8

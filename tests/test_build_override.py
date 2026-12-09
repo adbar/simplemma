@@ -76,6 +76,28 @@ def test_collect_candidates_skips_underscore_lemma_and_symbols(tmp_path):
     assert per_tb == [{}]  # underscore lemma and letterless form skipped
 
 
+def test_collect_candidates_skips_separated_particle_verbs(tmp_path):
+    per_tb, _ = _collect(
+        tmp_path,
+        "nl",
+        [
+            _conllu(
+                [
+                    [
+                        (1, "Hij", "hij", "PRON"),
+                        (2, "merkte", "op_merken", "VERB"),
+                        (3, "aangeboden", "aan_bieden", "VERB"),
+                        (4, "jarenlang", "jaar_lang", "ADJ"),
+                    ]
+                ]
+            )
+        ],
+    )
+    assert "merkte" not in per_tb[0]
+    assert per_tb[0]["aangeboden"] == {"aanbieden": 1}
+    assert per_tb[0]["jarenlang"] == {"jaarlang": 1}
+
+
 def test_collect_candidates_skips_multiword_tokens(tmp_path):
     text = (
         "1-2\tdel\t_\t_\t_\t_\t_\t_\t_\t_\n"

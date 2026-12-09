@@ -14,7 +14,11 @@ _GIBBERISH = "Nztruedg nsüplke deutsches weiter bgfnki gtrpinadsc."
 _LA = "opera post physica posita (τὰ μετὰ τὰ φυσικά)"
 # no dictionary key matches (ko particles), only the full strategy recognizes it
 _KO = "대륙과의 왕래가 불가능해진 것이다."
-_UK = "мʼясо і пʼять"
+_UK = "мʼясо пʼять"
+
+
+def test_langdetect_no_samplers() -> None:
+    assert langdetect("Dies ist ein Test.", lang=("de", "en"), token_samplers=[]) == []
 
 
 @pytest.mark.parametrize(
@@ -30,7 +34,7 @@ _UK = "мʼясо і пʼять"
     ],
 )
 def test_langdetect_agrees_with_class(lang: tuple[str, ...], text: str) -> None:
-    """langdetect() must return the class' data, descending by score, "unk" last."""
+    """On a lookup win, langdetect() returns the class' data sorted, "unk" last."""
     detector = LanguageDetector(lang=lang)
     result = langdetect(text, lang=lang)
     assert dict(result) == detector.proportion_in_each_language(text)
