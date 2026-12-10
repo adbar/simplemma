@@ -24,9 +24,25 @@ x.x.x (unreleased)
 - Sentence-initial ALL-CAPS dictionary keys are no longer lowercased in ca, de, es, hy, lt, lv, pt and uk (BMW)
 - Evaluation strips gold markers for ar, bg, et, la, nb, nl and nn (README: bg, nb, nn up, nl now includes compounds),
   keeping hyphens shown by the form (et, fi, nl)
+- Language detection ranks several languages by dictionary lookup, with the full strategy only when no language wins
+- A single language keeps the full strategy, in ``langdetect()`` and ``LanguageDetector``
+- Token samplers keep two-letter words and single non-ASCII letters (à, в)
+- Token sampling normalizes text to NFC first
+- Token sampling drops the U+0300/U+0301 stress marks NFC leaves (столи́ца)
+- Token sampling keeps combining marks inside words (hi, ml)
+- Detection accuracy on UD sentences across all 55 languages: 94.5 -> 97.2% (dev) and 93.1 -> 96.9% (test), about 2x faster
+- ``main_language()`` returns ``"unk"`` when no word is recognized, also for a single language
+- Galician function words added to the dictionary (568 adverbs, pronouns, determiners and conjunctions)
+- Default and trie dictionary factories cache 32 languages instead of 8
 - Breaking: ``fallback_lemmatization_strategy`` replaced by ``fallback``, a plain ``(token, lang) -> str`` callable,
   and the ``simplemma.strategies.fallback`` subpackage is removed
 - Breaking: ``ApostropheBoundaryStrategy`` removed, folded into ``DefaultStrategy``
+- Breaking: ``LanguageDetector`` without a strategy scores several languages by dictionary lookup
+  in ``proportion_in_each_language()``, pass ``lemmatization_strategy=DefaultStrategy()`` for the previous scores
+- Breaking: ``greedy`` on ``langdetect()`` has no effect and is deprecated
+- Breaking: ``RELAXED_SPLIT_INPUT`` removed, ``RelaxedMostCommonTokenSampler`` splits text like the default sampler (no digits or hyphens)
+- Breaking: custom ``TokenSampler`` implementations must return NFC tokens,
+  the detector no longer normalizes them
 - Breaking: the ``defaultprefixes`` module is merged into ``prefix_decomposition``
 
 
