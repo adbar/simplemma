@@ -158,6 +158,8 @@ _TOKENIZATION_CASES = [
     ("comprou $PETR4 a R$ 30", ["comprou", "$PETR4", "a", "R$", "30"]),
     # every symbol behaves alike, and both yen widths are punctuation only
     ("50€ 50$ 50£", ["50", "€", "50", "$", "50", "£"]),
+    ("5€ 0$ 7£", ["5", "€", "0", "$", "7", "£"]),
+    ("-5€ +7£", ["-5", "€", "+7", "£"]),
     ("￥100 ¥100", ["￥", "100", "¥", "100"]),
     # punctuation-only currency signs are emitted, never glued
     ("Ціна 100 ₴ сьогодні", ["Ціна", "100", "₴", "сьогодні"]),
