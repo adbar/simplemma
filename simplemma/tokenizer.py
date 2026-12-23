@@ -40,6 +40,8 @@ _MARKS = (
 
 TOKREGEX = re.compile(
     r"(?:"
+    # A single digit has no second word character for the numeric branch below.
+    rf"[+-]?[0-9](?=[{_CURRENCY}])|"
     r"(?:[+-]?[0-9][0-9.,:%/-]*|St\.)(?:[\w-]|['’](?=[^\W\d_]))+|"
     r"https?://\S+|"
     # a sign not on a letter is its own token, '$$' falls to the run branch
