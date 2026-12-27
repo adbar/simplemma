@@ -78,7 +78,9 @@ class SentenceCasing:
         prev = ""
         for token in tokens:
             yield (self.initial_surface(token) if initial else token, False)
-            initial = token in PUNCTUATION and not _after_initial(prev, token)
+            initial = (token in PUNCTUATION and not _after_initial(prev, token)) or (
+                initial and not any(char.isalnum() for char in token)
+            )
             prev = token
 
     def _buffered(self, tokens: Iterator[str]) -> Iterator[tuple[str, bool]]:

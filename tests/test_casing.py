@@ -3,6 +3,9 @@
 import unicodedata
 from collections.abc import Iterator
 
+import pytest
+
+from simplemma import Lemmatizer
 from simplemma.casing import (
     GATED_INITIAL_LOWERING_LANGS,
     SENTENCE_BUFFER_CAP,
@@ -12,6 +15,8 @@ from simplemma.casing import (
     is_sentence_boundary,
 )
 from simplemma.lemmatizer import BETTER_LOWER
+from simplemma.strategies import DictionaryLookupStrategy
+from tests.conftest import FixedMapping
 
 
 def _member_of(words: set[str]) -> MembershipCheck:
@@ -57,6 +62,48 @@ def test_gated_initial_surface() -> None:
     assert casing.initial_surface("The") == "the"
     assert casing.initial_surface("Iran") == "Iran"
     assert casing.initial_surface("NASA") == "nasa"
+
+
+@pytest.mark.parametrize("lang", ["en", "da", "fr"])
+@pytest.mark.parametrize("prefix", [[], ['"'], ["“"], ["("], ["[", "“", "("]])
+@pytest.mark.parametrize("earlier", [[], ["end", "."]])
+def test_initial_capital_after_punctuation(lang, prefix, earlier) -> None:
+    """Leading or closing punctuation must not consume a pending sentence start."""
+    casing = SentenceCasing(lang, _member_of({"may"}))
+    tokens = [*earlier, *prefix, "May"]
+    surfaces = [surface for surface, _keep in casing.apply(iter(tokens))]
+    assert surfaces == [*earlier, *prefix, "may"]
+
+
+@pytest.mark.parametrize("first", ["3", "-30", ".270", "@May", "l'homme", "St.John"])
+def test_non_initial_after_word_or_number(first) -> None:
+    """A token containing letters or numbers still consumes the sentence start."""
+    surfaces = [
+        surface
+        for surface, _keep in SentenceCasing("fr", None).apply(iter([first, "May"]))
+    ]
+    assert surfaces == [first.lower(), "May"]
+
+
+def test_mid_sentence_quotes_keep_case() -> None:
+    casing = SentenceCasing("en", _member_of({"may"}))
+    surfaces = [
+        surface for surface, _keep in casing.apply(iter(["end", '"', "May", '"']))
+    ]
+    assert surfaces == ["end", '"', "May", '"']
+
+
+def test_lemmatizer_quoted_sentence_initial() -> None:
+    strategy = DictionaryLookupStrategy(FixedMapping({"May": "May", "may": "may"}))
+    lemmatizer = Lemmatizer(lemmatization_strategy=strategy)
+    assert list(lemmatizer.get_lemmas_in_text('"May I run?"', "en")) == [
+        '"',
+        "may",
+        "I",
+        "run",
+        "?",
+        '"',
+    ]
 
 
 def test_acronym_keep_decisions() -> None:
