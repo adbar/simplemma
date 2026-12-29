@@ -25,8 +25,8 @@ CLITIC_LANGS: dict[str, SuffixRules] = {
     "ca": SuffixRules(
         {
             "": (
-                "-nos 'nos -les 'les -los 'los -me 'me -te 'te -se 'se -le 'le -la"
-                " 'la -lo 'lo -hi 'hi -ho 'ho -ne 'ne -el 'el -en 'en -li 'li"
+                "-nos 'nos -vos -les 'les -los 'los -me 'me -te 'te -se 'se -le 'le"
+                " -la 'la -lo 'lo -hi 'hi -ho 'ho -ne 'ne -el 'el -en 'en -li 'li"
             )
         },
         min_stem=MIN_STEM_LEN,

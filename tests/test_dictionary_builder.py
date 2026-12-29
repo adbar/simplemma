@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -226,6 +227,21 @@ def test_read_dict_folds_marks_after_the_vote(tmp_path) -> None:
 def test_read_dict_never_folds_to_an_empty_key(tmp_path) -> None:
     """A mark-only fa form folds to an empty string and drops."""
     assert _read(tmp_path, "fa", "ـ\tـ\n") == {}
+
+
+def test_read_dict_keeps_vocalized_fa_keys(tmp_path) -> None:
+    """A vocalized fa key stays next to its plain twin, the lemma is folded."""
+    plain, marked = "کتاب", "ک\u0650تاب"
+    result = _read(tmp_path, "fa", f"{marked}\t{marked}\n")
+    assert result == {marked: plain, plain: plain}
+
+
+def test_read_dict_scores_only_competing_lemmas(tmp_path, monkeypatch) -> None:
+    """Edit distance is slow, a form with one lemma must not pay for it."""
+    distance = Mock(return_value=0)
+    monkeypatch.setattr(wordlist_ingest, "levenshtein_dist", distance)
+    _read(tmp_path, "zz", "dog\tdogs\nbad\tworse\nworse\tworse\n")
+    assert {call.args[0] for call in distance.call_args_list} == {"worse"}
 
 
 def test_hbs_pitch_fold_keeps_montenegrin_letters() -> None:

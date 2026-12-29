@@ -1,9 +1,12 @@
 import lzma
-from functools import lru_cache
 
 import pytest
 
-from simplemma.strategies import DefaultDictionaryFactory, StreamDictionaryFactory
+from simplemma.strategies import (
+    DEFAULT_DICTIONARY_FACTORY,
+    LOW_MEMORY_DICTIONARY_FACTORY,
+    StreamDictionaryFactory,
+)
 from simplemma.strategies.dictionaries import dictionary_factory, frontcode
 from training.frontcode_encode import _encode as _fc_encode
 from simplemma.strategies.dictionaries.stream_dictionary_factory import (
@@ -14,10 +17,9 @@ from simplemma.strategies.dictionaries.stream_dictionary_factory import (
 # sw is reverse-coded
 LANGS = ["de", "en", "sw"]
 
-_reference = lru_cache(maxsize=None)(
-    lambda lang: dict(DefaultDictionaryFactory().get_dictionary(lang))
-)
-_stream = lru_cache(maxsize=None)(StreamMap)
+# shared: a fresh sw load takes seconds
+_reference = DEFAULT_DICTIONARY_FACTORY.get_dictionary
+_stream = LOW_MEMORY_DICTIONARY_FACTORY.get_dictionary
 
 
 def _streammap_from_bytes(
@@ -47,7 +49,7 @@ def test_dictionary_lru_cache() -> None:
     dictionaries = StreamDictionaryFactory()
     for _ in range(iterations):
         dictionaries.get_dictionary("en")
-        dictionaries.get_dictionary("de")
+        dictionaries.get_dictionary("eo")
     assert dictionaries._get_dictionary.cache_info().misses == 2
     assert dictionaries._get_dictionary.cache_info().hits == (iterations - 1) * 2
     assert dictionaries.get_dictionary("en") is dictionaries.get_dictionary("en")
@@ -63,7 +65,7 @@ def test_get_parity_sampled_sweep(lang: str) -> None:
     stream = _stream(lang)
 
     assert len(stream) == len(reference)
-    keys = sorted(reference)
+    keys = list(reference)
     stride = max(1, len(keys) // _SAMPLE_SIZE)
     for key in keys[::stride]:
         value = reference[key]
@@ -105,7 +107,7 @@ def test_iter_and_len_parity(lang: str) -> None:
     stream = _stream(lang)
 
     assert len(stream) == len(reference)
-    assert set(stream) == set(reference)
+    assert list(stream) == list(reference)
 
 
 @pytest.mark.parametrize(

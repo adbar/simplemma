@@ -57,7 +57,9 @@ def _resolve_candidates(
         for counts in candidates.values():
             paradigm_size.update(counts.keys())
     mydict = {
-        form: min(
+        form: next(iter(counts))
+        if len(counts) == 1
+        else min(
             counts,
             key=lambda lemma: (
                 -counts[lemma],
@@ -88,7 +90,12 @@ def read_wordlist(path: Path, langcode: str) -> dict[str, str]:
         return mydict
     # After the vote, so a plain form's own lemma beats that of a marked twin.
     mydict = _add_key_aliases(mydict, fold)
-    return {k: fold(v) for k, v in mydict.items() if fold(k) == k}
+    # Vocalized fa spellings do occur in real text, so their keys stay.
+    return {
+        k: fold(v)
+        for k, v in mydict.items()
+        if fold(k) == k or (langcode == "fa" and fold(k))
+    }
 
 
 def ingest(

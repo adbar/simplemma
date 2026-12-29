@@ -148,6 +148,8 @@ _CLITIC_CASES = [
     # hyphen-chained clitics get one more strip, a dead chain stays None
     pytest.param("portar-se-la", "ca", "portar", id="chain-ca-portar-se-la"),
     pytest.param("donar-los-el", "ca", "donar", id="chain-ca-donar-los-el"),
+    pytest.param("donar-vos-ho", "ca", "donar", id="chain-ca-donar-vos-ho"),
+    pytest.param("donar-vos", "ca", "donar", id="ca-donar-vos"),
     pytest.param("vendê-se-lo", "pt", "vender", id="chain-pt-vende-se-lo"),
     pytest.param("zzzzzz-se-lo", "pt", None, id="chain-pt-dead-stem"),
     pytest.param("don't", "en", "do", id="en-dont"),

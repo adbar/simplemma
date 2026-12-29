@@ -59,7 +59,7 @@ def test_dictionary_cache() -> None:
     dictionaries = DefaultDictionaryFactory()
     for _ in range(iterations):
         dictionaries.get_dictionary("en")
-        dictionaries.get_dictionary("de")
+        dictionaries.get_dictionary("eo")
     assert dictionaries._get_dictionary.cache_info().misses == 2
     assert dictionaries._get_dictionary.cache_info().hits == (iterations - 1) * 2
     assert dictionaries.get_dictionary("en") is dictionaries.get_dictionary("en")
