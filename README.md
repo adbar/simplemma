@@ -215,7 +215,7 @@ morphology rather than a data error.
 | `es` | Spanish | 824 | 88 | 0.96 | on UD ES-AnCora |
 | `et` | Estonian | 2,689 | 94 | 0.92 | on UD ET-EWT, low coverage |
 | `fa` | Persian | 47 | 14 | 0.96 | on UD FA-Seraji |
-| `fi` | Finnish | 3,547 | 125 | 0.91 | on UD FI-TDT, see [this benchmark](https://github.com/aajanki/finnish-pos-accuracy) |
+| `fi` | Finnish | 3,550 | 125 | 0.91 | on UD FI-TDT, see [this benchmark](https://github.com/aajanki/finnish-pos-accuracy) |
 | `fr` | French | 250 | 37 | 0.96 | on UD FR-Sequoia |
 | `ga` | Irish | 444 | 48 | 0.93 | on UD GA-IDT |
 | `gd` | Gaelic | 73 | 16 | 0.91 | on UD GD-ARCOSG |
@@ -248,7 +248,7 @@ morphology rather than a data error.
 | `ru` | Russian | 1,517 | 141 | 0.95 | on UD RU-SynTagRus, alternative: [pymorphy2](https://github.com/kmike/pymorphy2/) |
 | `se` | Northern Sámi | 115 | 7 | 0.97 | on UD SME-Giella |
 | `sk` | Slovak | 908 | 73 | 0.92 | on UD SK-SNK |
-| `sl` | Slovene | 157 | 31 | 0.96 | on UD SL-SSJ |
+| `sl` | Slovene | 154 | 31 | 0.96 | on UD SL-SSJ |
 | `sq` | Albanian | 96 | 12 | 0.82 | on UD SQ-STAF |
 | `sv` | Swedish | 964 | 129 | 0.96 | on UD SV-Talbanken, alternative: [lemmy](https://github.com/sorenlind/lemmy) |
 | `sw` | Swahili | 4,869 | 4 |  | experimental |
@@ -284,7 +284,7 @@ for, the lemmatization of less frequent words.
 
 - [ ] Return all candidate lemmas for ambiguous words (#94, #132)
 - [ ] Optional compound splitting (#141)
-- [ ] More and better source data (#1, #3)
+- [ ] More and better source data (#1)
 
 
 ## Credits and licenses

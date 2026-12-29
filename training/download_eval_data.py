@@ -8,15 +8,12 @@ API=https://lindat.mff.cuni.cz/repository/server/api
 update the constants, move training/data/UD/ aside, re-run the evaluation.
 """
 
-import argparse
 import hashlib
 import logging
 import re
-import shutil
 import tarfile
 import urllib.request
-from collections.abc import Iterable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from simplemma.strategies.dictionaries.dictionary_factory import SUPPORTED_LANGUAGES
 from training.ud_conllu import UD_LICENSES, UD_SPLITS, dataset_name, dataset_to_lang
@@ -32,9 +29,10 @@ BITSTREAM_URL = (
 BITSTREAM_MD5 = "b17a48b52be561010470f8c5c2146809"
 
 CLEAN_DATA_FOLDER = UD_SPLITS.parent
-DATA_FOLDER = CLEAN_DATA_FOLDER / "_download"
-DATA_FILE = DATA_FOLDER / "ud-treebanks.tgz"
+DATA_FILE = CLEAN_DATA_FOLDER / "ud-treebanks.tgz"
 VERSION_FILE = CLEAN_DATA_FOLDER / "UD_VERSION"
+
+_LICENSE_LINE = re.compile(r"^License:[ \t]*(.+?)[ \t]*$", re.M | re.I)
 
 
 def _md5(path: Path) -> str:
@@ -45,51 +43,43 @@ def _md5(path: Path) -> str:
     return h.hexdigest()
 
 
-def get_relevant_language_data_folders(
-    data_folder: Path,
-) -> Iterable[tuple[str, Path]]:
-    for lang_data_folder in data_folder.iterdir():
-        if not lang_data_folder.is_dir():
-            continue
-        conllu_files = list(lang_data_folder.glob("*.conllu"))
-        if not conllu_files:
-            continue
-        lang = dataset_to_lang(dataset_name(conllu_files[0]))
-        if lang in SUPPORTED_LANGUAGES:
-            yield (lang, lang_data_folder)
+def copy_splits(archive: Path) -> dict[str, str]:
+    """Write supported languages' .conllu files to UD_SPLITS.
+
+    Returns dataset name to the `License:` line of the treebank README."""
+    datasets: dict[PurePosixPath, str] = {}
+    licenses: dict[PurePosixPath, str] = {}
+    with tarfile.open(archive) as tar:
+        for member in tar:
+            path = PurePosixPath(member.name)
+            is_readme = path.name in ("README.md", "README.txt")
+            if not (is_readme or path.suffix == ".conllu"):
+                continue
+            content = tar.extractfile(member)
+            if content is None:
+                continue
+            if is_readme:
+                text = content.read().decode("utf-8", errors="replace")
+                if match := _LICENSE_LINE.search(text):
+                    licenses[path.parent] = match.group(1)
+            elif dataset_to_lang(name := dataset_name(path)) in SUPPORTED_LANGUAGES:
+                datasets[path.parent] = name
+                (UD_SPLITS / path.name).write_bytes(content.read())
+    for folder in datasets.keys() - licenses.keys():
+        log.warning(f"no license line in {folder.name}")
+    return {
+        name: licenses[folder]
+        for folder, name in datasets.items()
+        if folder in licenses
+    }
 
 
-def treebank_license(folder: Path) -> str | None:
-    """The `License:` line of the treebank README."""
-    for name in ("README.md", "README.txt"):
-        readme = folder / name
-        if readme.exists():
-            text = readme.read_text(encoding="utf-8", errors="replace")
-            if match := re.search(r"^License:[ \t]*(.+?)[ \t]*$", text, re.M | re.I):
-                return match.group(1)
-    return None
-
-
-def _safe_extract(tar: tarfile.TarFile, dest: Path) -> None:
-    for member in tar.getmembers():
-        member_path = (dest / member.name).resolve()
-        if not member_path.is_relative_to(dest.resolve()):
-            raise ValueError(f"Illegal tar archive entry: {member.name}")
-        if hasattr(tarfile, "data_filter"):
-            tar.extract(member, dest, filter="data")
-        else:
-            tar.extract(member, dest)
-
-
-def main(keep_download: bool = False) -> None:
-    if DATA_FOLDER.exists() or CLEAN_DATA_FOLDER.exists():
+def main() -> None:
+    if CLEAN_DATA_FOLDER.exists():
         raise Exception(
             "Data folder seems to be already present. Move it aside before creating new data."
         )
-
-    CLEAN_DATA_FOLDER.mkdir(parents=True)
-    DATA_FOLDER.mkdir()
-    UD_SPLITS.mkdir()
+    UD_SPLITS.mkdir(parents=True)
 
     log.info(f"Downloading UD {UD_VERSION} (handle {UD_HANDLE})...")
     urllib.request.urlretrieve(BITSTREAM_URL, DATA_FILE)
@@ -100,50 +90,21 @@ def main(keep_download: bool = False) -> None:
             f"got {actual_md5}"
         )
 
-    log.info("Uncompressing evaluation data...")
-    with tarfile.open(DATA_FILE) as tar:
-        _safe_extract(tar, DATA_FOLDER)
-    uncompressed_data_folder = next(DATA_FOLDER.glob("ud-treebanks-*"))
-
-    log.info("Filtering files...")
-    licenses = {}
-    for lang, dataset_folder in get_relevant_language_data_folders(
-        uncompressed_data_folder
-    ):
-        log.info(f"{lang} - {dataset_folder}")
-        conllu_files = sorted(dataset_folder.glob("*.conllu"))
-        for file in conllu_files:
-            (UD_SPLITS / file.name).write_bytes(file.read_bytes())
-        lic = treebank_license(dataset_folder)
-        if lic is None:
-            log.warning(f"no license line in {dataset_folder.name}")
-        else:
-            licenses[dataset_name(conllu_files[0])] = lic
+    log.info("Copying splits...")
+    licenses = copy_splits(DATA_FILE)
     if not licenses:
         raise RuntimeError("no 'License:' line in any treebank README")
     UD_LICENSES.write_text(
         "".join(f"{name}\t{lic}\n" for name, lic in sorted(licenses.items())),
         encoding="utf-8",
     )
-
     VERSION_FILE.write_text(
         f"version={UD_VERSION}\nhandle={UD_HANDLE}\nmd5={BITSTREAM_MD5}\n"
     )
-
-    if not keep_download:
-        log.info("Removing raw download folder...")
-        shutil.rmtree(DATA_FOLDER)
-
+    DATA_FILE.unlink()
     log.info(f"Done. Wrote provenance to {VERSION_FILE}")
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--keep-download",
-        action="store_true",
-        help="keep the raw tgz + extracted archive under data/UD/_download/ "
-        "(several GB; nothing downstream reads it)",
-    )
-    main(keep_download=parser.parse_args().keep_download)
+    main()

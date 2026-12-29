@@ -69,15 +69,9 @@ CLITIC_LANGS: dict[str, SuffixRules] = {
     ),
 }
 
-# second strip: hyphen chains (portar-se-la), bare only in es and gl
-_HYPHEN_CHAIN = SuffixRules(
-    {"": "-nos -vos -me -te -se"}, min_stem=MIN_STEM_LEN, caps=True
-)
+# second strip (portar-se-la)
 CLITIC_CHAINS: dict[str, SuffixRules] = {
-    "es": CLITIC_LANGS["es"],
-    "gl": CLITIC_LANGS["gl"],
-    "pt": _HYPHEN_CHAIN,
-    "ca": _HYPHEN_CHAIN,
+    **{lang: CLITIC_LANGS[lang] for lang in ("ca", "es", "gl", "pt")},
     # the copula before an ending (곳이에요, 학생이지만)
     "ko": SuffixRules({"": "이"}, min_stem=1),
 }

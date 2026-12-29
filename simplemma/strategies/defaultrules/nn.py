@@ -15,7 +15,7 @@ DEFAULT_RULES = SuffixRules(
         "ar": "arane aren",
         "jon": "jonane jonar jonen",
         "isk": "iske",
-        "nar": "narane narar naren",
+        "nar": "narar",
         "a": "aene aen aer",
         "g": "gaste gare",
         "ikk": "ikken",

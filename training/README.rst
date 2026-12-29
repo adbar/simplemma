@@ -70,8 +70,9 @@ Dictionaries
 ``dictionary_builder.py`` writes the front-coded ``.plzma`` files the runtime
 loads (encoder ``frontcode_encode.py``, decoder
 ``simplemma/strategies/dictionaries/frontcode.py``). Keys are NFC-normalized
-at build time. Per-language normalization and junk filters live in
-``build_lang_config.py``. English inflection-table headers (nominative,
+at build time. Per-language tables live in ``build_lang_config.py``:
+``LIST_FOLDS`` strips marks from a word list, ``KEY_ALIASES`` adds alternative
+spellings as keys, ``JUNK_ENTRY_PREDICATES`` drops junk. English inflection-table headers (nominative,
 conjugation...) are dropped for every language except en and enm.
 
 Two layers: the reviewed override lexicon ``training/overrides/<code>.tsv``
@@ -144,8 +145,9 @@ usual starting point. It is thin on less-resourced languages and noisy.
 2. ``python3 training/kaikki_to_tsv.py <dump.jsonl> training/lists/lt.txt``.
    The converter yields explicit ``form_of``/``alt_of`` relations, and reads
    the entry's ``forms`` table unless every sense is such a relation. It drops
-   known-noisy rows and English table headers, and emits an
-   identity pair for uninflected headwords. A dropped romanization or
+   known-noisy rows and ``-`` placeholders, and emits an identity pair for
+   uninflected headwords. English table headers are dropped later, by the
+   dictionary build. A dropped romanization or
    transliteration does not block that identity. Korean verb and adjective
    forms in 다 also yield their stem (했다 -> 했), so the clitic cells can
    strip an ending down to a key (``_STEM_KEY_ENDINGS``). Korean
@@ -210,15 +212,16 @@ run. Removing a row needs a rebuild from the committed
 ``.plzma``: a rebuild starts from the shipped file, so the key would stay.
 
 Only re-mine languages whose treebanks agree: rows mined from the other
-treebanks must improve each held-out one. As of 2026-10, this holds for
-``cs``, ``es``, ``et``, ``is``, ``it``, ``nl``, ``pl``, ``ru``, ``sl``,
-``sv`` and ``uk``, for ``fr`` with ``--exclude fr_alts`` (Middle French) and
-for ``ko`` with ``--exclude ko_ksl`` (learner treebank).
-It fails for ``de``, ``fi``, ``la``, ``lt``, ``pt`` and ``ro``.
+treebanks must improve each held-out one. As of 2026-11, this holds for
+``cs``, ``es``, ``et``, ``is``, ``it``, ``nl``, ``pl``, ``pt``, ``ru``,
+``sl``, ``sv`` and ``uk``, for ``fr`` with ``--exclude fr_alts`` (Middle
+French) and for ``ko`` with ``--exclude ko_ksl`` (learner treebank).
+It fails for ``de``, ``fi``, ``la``, ``lt`` and ``ro``.
 
-``--in-place`` is deliberately lossy: multi-word forms are dropped, curly
-apostrophes are folded, and ``grc``/``he``/``ar`` entries are rewritten into
-the canonical key space. Prefer the default run and diff it by hand.
+``--in-place`` is deliberately lossy: curly apostrophes are folded, and
+``grc``/``he``/``ar`` entries are rewritten into the canonical key space.
+Prefer the default run and diff it by hand. A row with a space in its form or
+lemma is an error, as the tokenizer never yields one.
 
 
 Suffix rules
@@ -251,10 +254,8 @@ judgment calls in between:
 4. ``subsume(rules, dictionary)``: drop alternatives another rule already
    produces identically, verified on exactly the affected tokens.
 
-Scoring is exact match against the dictionary lemma
-(``rulebuilder.output_is_lemma``). Combining accents are ignored only for
-``_ACCENT_FOLD_LANGS`` (sl). ``eo`` alone keeps the old "output is a real
-word" predicate. The CI test
+Scoring is exact match against the dictionary lemma. ``eo`` alone keeps the
+old "output is a real word" predicate. The CI test
 ``tests/strategies/defaultrules/test_precision.py`` enforces the per-rule
 precision bar and the no-overlap rule on every shipped table.
 
@@ -279,7 +280,6 @@ dropped, unless dropping it costs about 100 or more correct UD tokens. Then
 list the exceptions, checking each against the dictionary and the majority
 UD gold. A language that needs unreasonable whitelisting is a WONTFIX.
 
-``affixbuilder.py`` measures affix-decomposition settings.
 ``prefixbuilder.py`` generates prefix candidates only, never evidence.
 
 

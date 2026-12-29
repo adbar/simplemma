@@ -20,7 +20,7 @@ def test_at_least_one_override_shipped():
 @pytest.mark.parametrize("path", OVERRIDE_FILES, ids=lambda p: p.stem)
 def test_override_file_reads_cleanly(path):
     """read_pairs enforces well-formed, NFC, junk-free and conflict-free rows."""
-    assert read_pairs(path), f"{path} is empty"
+    assert read_pairs(path, path.stem), f"{path} is empty"
 
 
 @pytest.mark.parametrize("lang", ["cs", "cy", "ga", "hu", "is", "nl", "sq", "sv"])

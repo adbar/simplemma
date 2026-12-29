@@ -18,8 +18,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from simplemma import lemmatize
-from training.clean_wordlist import pair_violation, write_pairs
-from training.dictionary_builder import OVERRIDES_DIR, _canon, _layer_entries
+from training.clean_wordlist import _canon, pair_violation, read_pairs, write_pairs
+from training.dictionary_builder import OVERRIDES_DIR
 from training.ud_conllu import (
     dataset_name,
     discover_treebanks,
@@ -67,8 +67,8 @@ def collect_candidates(train_paths: list[Path], lang: str) -> tuple[list[Counts]
                 continue
             form = _canon(form, lang)
             counts[form][_canon(token["lemma"], lang)] += 1
-            feats = token["feats"] or {}
-            tag = PARTICIPLE if feats.get("VerbForm") == "Part" else token["upos"]
+            participle = token["feats"].get("VerbForm") == "Part"
+            tag = PARTICIPLE if participle else token["upos"]
             pos[form][tag] += 1
         per_treebank.append(dict(counts))
     return per_treebank, {form: top_tags(counts) for form, counts in pos.items()}
@@ -104,7 +104,6 @@ def skipped(form: str, lemma: str, tags: set[str]) -> bool:
         or (form == form.lower() and lemma != lemma.lower())
         or ("_" in lemma and "_" not in form)
         or not any(ch.isalpha() for ch in lemma)
-        or " " in form + lemma
         or pair_violation(lemma, form)
     )
 
@@ -217,7 +216,7 @@ def main() -> None:
     )
     per_treebank, form_tags = collect_candidates(train_paths, lang)
     path = OVERRIDES_DIR / f"{lang}.tsv"
-    existing = _layer_entries(path, lang)
+    existing = read_pairs(path, lang)
     report_contradictions(pool(per_treebank), form_tags, existing, lang)
     candidates = resolve_overrides(
         per_treebank, form_tags, lambda form: lemmatize(form, lang)

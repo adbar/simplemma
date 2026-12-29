@@ -1,9 +1,7 @@
 """Per-language build-time tables consumed by dictionary_builder.py."""
 
-import sys
 import unicodedata
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 
 from simplemma.utils import (
     _ARABIC_MARKS,
@@ -11,80 +9,58 @@ from simplemma.utils import (
     normalize_token,
 )
 
-# All of Unicode, so no hardcoded block range misses a script.
-_DECOMPOSABLE: list[tuple[int, frozenset[int]]] = [
-    (cp, frozenset(map(ord, decomposed)))
-    for cp in range(sys.maxunicode + 1)
-    if len(decomposed := unicodedata.normalize("NFD", chr(cp))) >= 2
-]
+Fold = Callable[[str], str]
 
 
-def _mark_fold_table(
-    marks: frozenset[int],
-    keep: str = "",
-    scripts: tuple[str, ...] = ("LATIN ", "CYRILLIC "),
-) -> dict[int, str | None]:
-    """Table deleting `marks`, also from precomposed letters of `scripts`.
+def _table_fold(table: Mapping[int, int | str | None]) -> Fold:
+    """Translate, then NFC as a deletion can strand a combining mark."""
+    return lambda text: normalize_token(text.translate(table))
 
-    `keep` lists letters whose mark is orthographic. `scripts` are Unicode
-    name prefixes."""
-    table: dict[int, str | None] = {cp: None for cp in marks}
-    for cp, decomposed_ords in _DECOMPOSABLE:
-        ch = chr(cp)
-        if ch in keep or not marks & decomposed_ords:
-            continue
-        if not unicodedata.name(ch, "").startswith(scripts):
-            continue
-        decomposed = unicodedata.normalize("NFD", ch)
-        table[cp] = normalize_token(
-            "".join(c for c in decomposed if ord(c) not in marks)
+
+def _mark_fold(marks: frozenset[str], keep: str = "") -> Fold:
+    """Delete combining `marks`, except from the letters in `keep`."""
+
+    def fold(text: str) -> str:
+        if marks.isdisjoint(unicodedata.normalize("NFD", text)):
+            return normalize_token(text)
+        return normalize_token(
+            "".join(
+                ch
+                if ch in keep
+                else "".join(
+                    c for c in unicodedata.normalize("NFD", ch) if c not in marks
+                )
+                for ch in text
+            )
         )
-    return table
+
+    return fold
 
 
 # Arabic ي/ك to Persian ی/ک (lookalike glyphs).
-_FA_NORMALIZE: dict[int, int | None] = {
-    **_ARABIC_MARKS,
-    ord("ي"): ord("ی"),
-    ord("ك"): ord("ک"),
-}
+_FA_FOLD = _table_fold({**_ARABIC_MARKS, ord("ي"): "ی", ord("ك"): "ک"})
 
 # Pitch and length marks, never typed in real text. Breve is not a BCS mark.
-_HBS_PITCH_MARKS = frozenset(map(ord, "̀́̄̏̑̂"))
-_HBS_PITCH_FOLD = _mark_fold_table(_HBS_PITCH_MARKS, keep="ćĆśŚźŹ")
+_HBS_PITCH_MARKS = frozenset("\u0300\u0301\u0304\u030f\u0311\u0302")
+_HBS_PITCH_FOLD = _mark_fold(_HBS_PITCH_MARKS, keep="ćĆśŚźŹ")
+
+# sl tonemic marks match BCS, plus the dot below of close e and o (agẹncija).
+_SL_PITCH_FOLD = _mark_fold(_HBS_PITCH_MARKS | {"\u0323"}, keep="ćĆśŚźŹ")
 
 # Acute only: grave ѝ is orthographic Bulgarian.
-_BG_STRESS_FOLD = _mark_fold_table(frozenset({0x0301}), keep="ѓЃќЌ")
+_BG_STRESS_FOLD = _mark_fold(frozenset("\u0301"), keep="ѓЃќЌ")
 
 # Unlike bg, grave is only a stress mark in Ukrainian.
-_UK_STRESS_FOLD = _mark_fold_table(frozenset({0x0300, 0x0301}), keep="ѓЃќЌ")
+_UK_STRESS_FOLD = _mark_fold(frozenset("\u0300\u0301"), keep="ѓЃќЌ")
 
 # U+0307 rides accented i, but ė is a real letter built from it.
-_LT_PITCH_FOLD = _mark_fold_table(
-    frozenset({0x0300, 0x0301, 0x0303, 0x0307}), keep="ėĖ"
-)
+_LT_PITCH_FOLD = _mark_fold(frozenset("\u0300\u0301\u0303\u0307"), keep="ėĖ")
 
 # Pedagogical vowel length, never marked in real Latin text.
-_LA_LENGTH_FOLD = _mark_fold_table(frozenset({0x0304, 0x0306}))
+_LA_LENGTH_FOLD = _mark_fold(frozenset("\u0304\u0306"))
 
 # The tokenizer yields the bare elided stem. ca/fr/it use the apostrophe strategy.
-_ELISION_FOLD = str.maketrans("", "", "'" + _APOSTROPHE_GLYPHS + "᾽")
-
-# Geresh/gershayim to the ASCII quotes UD gold uses.
-_HE_QUOTE_FOLD = str.maketrans("״׳", "\"'")
-
-# Cyrillic to Latin is 1:1, the reverse is ambiguous (lj/nj/dž).
-_HBS_CYR_LETTERS = "абвгдђежзијклљмнњопрстћуфхцчџш"
-_HBS_LAT_LETTERS = (
-    "a b v g d đ e ž z i j k l lj m n nj o p r s t ć u f h c č dž š".split()
-)
-_HBS_CYR_TO_LAT: dict[int, str] = {
-    **{ord(c): latin for c, latin in zip(_HBS_CYR_LETTERS, _HBS_LAT_LETTERS)},
-    **{
-        ord(c.upper()): latin.capitalize()
-        for c, latin in zip(_HBS_CYR_LETTERS, _HBS_LAT_LETTERS)
-    },
-}
+_ELISION_FOLD = _table_fold(str.maketrans("", "", "'" + _APOSTROPHE_GLYPHS + "᾽"))
 
 
 def _foreign_script_key(
@@ -145,57 +121,29 @@ JUNK_ENTRY_PREDICATES: dict[
     "tl": lambda k, ks, vs: "TAGALOG" in ks,
     # Not the broad check: it would drop Phoenician attestations.
     "he": lambda k, ks, vs: _foreign_script_key(ks, vs, _HEBREW_SCRIPTS),
+    # Latin forms listed under a Cyrillic lemma.
+    "hbs": lambda k, ks, vs: _foreign_script_key(ks, vs, _CYRILLIC_SCRIPTS),
     # Romanized readings and Hanja spellings, English words in text stay unknown.
     "ko": lambda k, ks, vs: bool((ks | vs) - _HANGUL_SCRIPTS),
 }
 
 
-@dataclass(frozen=True)
-class BuildNormalization:
-    """A language's build-time-only normalization, applied in field order.
+# Folded out of a word list, keys and values. Overrides are left as reviewed.
+LIST_FOLDS: dict[str, Fold] = {
+    "fa": _FA_FOLD,
+    "hbs": _HBS_PITCH_FOLD,
+    "bg": _BG_STRESS_FOLD,
+    "uk": _UK_STRESS_FOLD,
+    "lt": _LT_PITCH_FOLD,
+    "sl": _SL_PITCH_FOLD,
+    "la": _LA_LENGTH_FOLD,
+}
 
-    key_alias adds a folded key twin, an existing exact key wins.
-    value_fold rewrites values in place. value_script_fix transliterates a
-    value whose script disagrees with its key. drop_folded_keys replaces
-    the marked key instead of adding a twin, safe only when the marked
-    spelling is never typed in real text."""
-
-    key_alias: Mapping[int, int | str | None] | None = None
-    value_fold: Mapping[int, int | str | None] | None = None
-    value_script_fix: Mapping[int, str] | None = None
-    drop_folded_keys: bool = False
-
-
-BUILD_NORMALIZATION: dict[str, BuildNormalization] = {
-    "ar": BuildNormalization(key_alias=str.maketrans("أإآٱى", "ااااي")),
-    # Key alias only: a value fold would merge real pairs like все/всё.
-    "ru": BuildNormalization(key_alias=str.maketrans("ёЁ", "еЕ")),
-    # No drop_folded_keys: vocalized fa spellings do occur in real text.
-    "fa": BuildNormalization(key_alias=_FA_NORMALIZE, value_fold=_FA_NORMALIZE),
-    # value_script_fix: a Latin key must never carry a Cyrillic value.
-    "hbs": BuildNormalization(
-        key_alias=_HBS_PITCH_FOLD,
-        value_fold=_HBS_PITCH_FOLD,
-        value_script_fix=_HBS_CYR_TO_LAT,
-        drop_folded_keys=True,
-    ),
-    "bg": BuildNormalization(
-        key_alias=_BG_STRESS_FOLD, value_fold=_BG_STRESS_FOLD, drop_folded_keys=True
-    ),
-    "uk": BuildNormalization(
-        key_alias=_UK_STRESS_FOLD, value_fold=_UK_STRESS_FOLD, drop_folded_keys=True
-    ),
-    "lt": BuildNormalization(
-        key_alias=_LT_PITCH_FOLD, value_fold=_LT_PITCH_FOLD, drop_folded_keys=True
-    ),
-    # sl tonemic marks match BCS.
-    "sl": BuildNormalization(
-        key_alias=_HBS_PITCH_FOLD, value_fold=_HBS_PITCH_FOLD, drop_folded_keys=True
-    ),
-    "la": BuildNormalization(
-        key_alias=_LA_LENGTH_FOLD, value_fold=_LA_LENGTH_FOLD, drop_folded_keys=True
-    ),
-    "grc": BuildNormalization(key_alias=_ELISION_FOLD),
-    "el": BuildNormalization(key_alias=_ELISION_FOLD),
-    "he": BuildNormalization(key_alias=_HE_QUOTE_FOLD, value_fold=_HE_QUOTE_FOLD),
+# Alternative spellings added as extra keys next to the original.
+KEY_ALIASES: dict[str, Fold] = {
+    "ar": _table_fold(str.maketrans("أإآٱى", "ااااي")),
+    # Keys only: a value fold would merge real pairs like все/всё.
+    "ru": _table_fold(str.maketrans("ёЁ", "еЕ")),
+    "grc": _ELISION_FOLD,
+    "el": _ELISION_FOLD,
 }

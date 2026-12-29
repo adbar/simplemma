@@ -52,7 +52,8 @@ _ARABIC_MARKS = str.maketrans("", "", "ـًٌٍَُِّْٕٖٜٓٔٗ٘ٙٚٛٝ�
 # canon langs must stay out of AFFIX_LANGS and RULE_FUNCTIONS (raw token matchers)
 _CANON_TABLES: dict[str, Mapping[int, int | None]] = {
     "grc": _GRAVE_TO_ACUTE,
-    "he": _HEBREW_POINTS,
+    # geresh and gershayim to the ASCII quotes of the dictionary keys
+    "he": _HEBREW_POINTS | str.maketrans("׳״", "'\""),
     "ar": _ARABIC_MARKS,
 }
 
@@ -78,30 +79,18 @@ def validate_lang_input(lang: str | tuple[str, ...]) -> tuple[str, ...]:
 
 def levenshtein_dist(str1: str, str2: str) -> int:
     """Minimum edit distance between two strings."""
-    # adapted from https://gist.github.com/p-hash/9e0f9904ce7947c133308fbe48fe032b
     if str1 == str2:
         return 0
-    if len(str1) > len(str2):
-        str1, str2 = str2, str1
-    r1 = list(range(len(str2) + 1))
-    r2 = [0] * len(r1)
-    for i, c1 in enumerate(str1):
-        r2[0] = i + 1
-        for j, c2 in enumerate(str2):
-            if c1 == c2:
-                r2[j + 1] = r1[j]
-            else:
-                a1, a2, a3 = r2[j], r1[j], r1[j + 1]
-                if a1 > a2:
-                    if a2 > a3:
-                        r2[j + 1] = 1 + a3
-                    else:
-                        r2[j + 1] = 1 + a2
-                else:
-                    if a1 > a3:
-                        r2[j + 1] = 1 + a3
-                    else:
-                        r2[j + 1] = 1 + a1
-        aux = r1
-        r1, r2 = r2, aux
-    return r1[-1]
+    row = list(range(len(str2) + 1))
+    for i, c1 in enumerate(str1, 1):
+        diagonal, left = i - 1, i
+        for j, c2 in enumerate(str2, 1):
+            up = row[j]
+            if c1 != c2:
+                if left < diagonal:
+                    diagonal = left
+                diagonal = (up if up < diagonal else diagonal) + 1
+            row[j] = left = diagonal
+            diagonal = up
+        row[0] = i
+    return row[-1]

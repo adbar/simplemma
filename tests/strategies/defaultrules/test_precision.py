@@ -8,10 +8,8 @@ import pytest
 from simplemma.strategies.defaultrules import RULE_FUNCTIONS
 from simplemma.strategies.defaultrules.generic import SuffixRules
 from training.rulebuilder import (
-    _ACCENT_FOLD_LANGS,
     FACTORY,
     cell_alts,
-    output_is_lemma,
     proxy_dictionary,
 )
 
@@ -59,7 +57,6 @@ def test_rule_quality(lang: str) -> None:
     extra = _EXTRA_MATCH_SURFACE.get(lang)
     fallback = re.compile(extra) if extra is not None else None
     legacy = lang in _LEGACY_REAL_WORD_LANGS
-    fold = lang in _ACCENT_FOLD_LANGS
     # only a bespoke branch can resolve a skipped entry, so check skips there
     verify_skips = not _is_pure_wrapper(fn)
     fired = ok = 0
@@ -74,10 +71,7 @@ def test_rule_quality(lang: str) -> None:
         if p is None:
             continue
         fired += 1
-        good = output_is_lemma(p, gold, fold_accents=fold) or (
-            legacy and d.get(p) is not None
-        )
-        ok += good
+        ok += p == gold or (legacy and d.get(p) is not None)
         # a non-dict lemma must converge within one extra hop
         strip_cell = (
             lang in _UD_SCREENED_LANGS and rules is not None and rules.match(f)[1] == ""

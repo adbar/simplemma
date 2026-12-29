@@ -34,44 +34,34 @@ def _encode(mapping: dict[bytes, bytes], reverse_key: bool = False) -> bytes:
     """Encode a bytes dict into a front-coded, lzma-compressed blob.
 
     reverse_key front-codes reversed bytes, for prefixing morphology."""
-    items = sorted(
-        mapping.items(), key=lambda kv: kv[0][::-1] if reverse_key else kv[0]
-    )
+    if reverse_key:
+        mapping = {key[::-1]: value[::-1] for key, value in mapping.items()}
 
     stream = bytearray(_MAGIC)
     stream.append(_REVERSE_FLAG if reverse_key else 0)
-    _write_varint(stream, len(items))
+    _write_varint(stream, len(mapping))
 
     prev_key = b""
     prev_value: bytes | None = None
-    for key, value in items:
-        stored_key = key[::-1] if reverse_key else key
-        stored_value = value[::-1] if reverse_key else value
-
-        shared = _common_prefix_len(prev_key, stored_key)
-        suffix = stored_key[shared:]
+    for key, value in sorted(mapping.items()):
+        shared = _common_prefix_len(prev_key, key)
         _write_varint(stream, shared)
-        _write_varint(stream, len(suffix))
-        stream += suffix
+        _write_varint(stream, len(key) - shared)
+        stream += key[shared:]
 
-        if stored_value == prev_value:
+        if value == prev_value:
             stream.append(_SAME_AS_PREV)
         else:
-            prefix_len = _common_prefix_len(stored_key, stored_value)
-            trim = len(stored_key) - prefix_len
-            value_suffix = stored_value[prefix_len:]
+            kept = _common_prefix_len(key, value)
+            trim = len(key) - kept
             if trim >= _SAME_AS_PREV:
                 # Trim would collide with the marker bytes.
-                stream.append(_LITERAL_VALUE)
-                _write_varint(stream, len(stored_value))
-                stream += stored_value
-            else:
-                stream.append(trim)
-                _write_varint(stream, len(value_suffix))
-                stream += value_suffix
+                trim, kept = _LITERAL_VALUE, 0
+            stream.append(trim)
+            _write_varint(stream, len(value) - kept)
+            stream += value[kept:]
 
-        prev_key = stored_key
-        prev_value = stored_value
+        prev_key, prev_value = key, value
 
     return lzma.compress(bytes(stream), preset=9 | lzma.PRESET_EXTREME)
 

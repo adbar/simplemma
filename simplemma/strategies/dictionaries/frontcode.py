@@ -96,15 +96,13 @@ def _decode_stream(data: bytes) -> dict[bytes, bytes]:
     """Decode decompressed front-coded bytes; ValueError if truncated or trailing."""
     reverse_key, count, pos = _read_header(data)
 
-    result: dict[bytes, bytes] = {}
-    n = 0
-    for _, stored_key, stored_value in _iter_records(data, pos):
-        key = stored_key[::-1] if reverse_key else stored_key
-        value = stored_value[::-1] if reverse_key else stored_value
-        result[key] = value
-        n += 1
+    records = _iter_records(data, pos)
+    if reverse_key:
+        result = {key[::-1]: value[::-1] for _, key, value in records}
+    else:
+        result = {key: value for _, key, value in records}
 
     # a truncated stream ending on a boundary yields too few records
-    if n != count:
+    if len(result) != count:
         raise ValueError(_CORRUPT_STREAM_MSG)
     return result

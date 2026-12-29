@@ -147,6 +147,7 @@ _CLITIC_CASES = [
     pytest.param("alumne", "ca", None, id="guard-bare-strip-alumne"),
     # hyphen-chained clitics get one more strip, a dead chain stays None
     pytest.param("portar-se-la", "ca", "portar", id="chain-ca-portar-se-la"),
+    pytest.param("donar-los-el", "ca", "donar", id="chain-ca-donar-los-el"),
     pytest.param("vendê-se-lo", "pt", "vender", id="chain-pt-vende-se-lo"),
     pytest.param("zzzzzz-se-lo", "pt", None, id="chain-pt-dead-stem"),
     pytest.param("don't", "en", "do", id="en-dont"),
@@ -245,10 +246,11 @@ def test_dictionary_lookup_grc_accent_canon() -> None:
 
 
 def test_dictionary_lookup_he_niqqud_canon() -> None:
-    """he pointed queries hit unpointed keys. Other languages are not folded."""
-    mapping = {"בית": "בית"}
+    """he pointed or geresh queries hit plain keys. Other languages are not folded."""
+    mapping = {"בית": "בית", 'דו"ח': 'דו"ח'}
     lookup = DictionaryLookupStrategy(dictionary_factory=FixedMapping(mapping))
     assert lookup.get_lemma("בַּיִת", "he") == "בית"
+    assert lookup.get_lemma("דו״ח", "he") == 'דו"ח'
     assert lookup.get_lemma("בַּיִת", "ar") is None
 
 

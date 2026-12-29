@@ -54,7 +54,7 @@ class SentenceCasing:
 
     def __init__(self, lang0: str, member: MembershipCheck | None) -> None:
         self._lang0 = lang0
-        self._member = member
+        self._member = member or (lambda token, lang: False)
         self._gated = member is not None and lang0 in GATED_INITIAL_LOWERING_LANGS
         self._acronym = member is not None and lang0 in ALLCAPS_KEEP_LANGS
 
@@ -68,7 +68,6 @@ class SentenceCasing:
         lowered = token.lower()
         if not self._gated:
             return lowered
-        assert self._member is not None  # gated implies a membership check
         if token.isupper() or self._member(lowered, self._lang0):
             return lowered
         return token
@@ -111,28 +110,15 @@ class SentenceCasing:
             else -1
         )
         for i, token in enumerate(tokens):
-            if i == initial and self._exact_allcaps_key(token, shouting):
-                yield (token, False)  # the dict decides: BMW stays, CON -> con
-            elif self._keep_as_acronym(token, i == initial, shouting):
-                yield (token, True)
-            else:
-                yield (self.initial_surface(token) if i == initial else token, False)
-
-    def _exact_allcaps_key(self, token: str, shouting: bool) -> bool:
-        assert self._member is not None  # only reached on the acronym path
-        return (
-            not shouting
-            and is_keepable_allcaps(token)
-            and self._member(token, self._lang0)
-        )
-
-    def _keep_as_acronym(self, token: str, initial: bool, shouting: bool) -> bool:
-        """Whether to keep this ALL-CAPS token verbatim."""
-        if shouting or not is_keepable_allcaps(token):
-            return False
-        if not initial:
-            return True
-        assert self._member is not None  # only reached on the acronym path
-        return not self._member(token.capitalize(), self._lang0) and not self._member(
-            token.lower(), self._lang0
-        )
+            keep = not shouting and is_keepable_allcaps(token)
+            if i == initial:
+                if keep and self._member(token, self._lang0):
+                    keep = False  # the dict decides: BMW stays, CON -> con
+                else:
+                    keep = (
+                        keep
+                        and not self._member(token.capitalize(), self._lang0)
+                        and not self._member(token.lower(), self._lang0)
+                    )
+                    token = token if keep else self.initial_surface(token)
+            yield token, keep

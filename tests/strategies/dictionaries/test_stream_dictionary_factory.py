@@ -127,9 +127,10 @@ def test_synthetic_block_boundaries(
     assert set(stream) == set(decoded)
     for key, value in decoded.items():
         assert stream.get(key) == value
+        # sorts right after key, also between two blocks
+        assert stream.get(f"x{key}" if reverse else f"{key}x") is None
     assert stream.get("aaaaaa") is None
     assert stream.get("zzzzzz") is None
-    assert stream.get("word000000extra") is None
 
 
 def test_truncated_stream_raises(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
