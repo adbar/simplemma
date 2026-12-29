@@ -60,7 +60,9 @@ def _guarded(token: str) -> bool:
 
 def proxy_dictionary(lang: str) -> dict[str, str]:
     """Shipped dict minus build-time alias keys, which keep the original value."""
-    d = dict(FACTORY.get_dictionary(lang))
+    # faster than one lookup per key
+    raw = FACTORY.get_dictionary(lang)._dict  # type: ignore[attr-defined]
+    d = {k.decode(): v.decode() for k, v in raw.items()}
     norm = BUILD_NORMALIZATION.get(lang)
     if norm is None or norm.key_alias is None:
         return d

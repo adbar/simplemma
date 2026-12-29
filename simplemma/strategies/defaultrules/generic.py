@@ -29,12 +29,13 @@ class SuffixRules:
                 self._table[bare] = (target, max(min_stem, len(suffix) - len(bare)))
         for suffix in stops.split():
             self._table[suffix] = (None, 0)
+        self._max_suffix = max(map(len, self._table), default=0)
         self._min_len, self._caps = min_len, caps
         self._excluded = excluded
 
     def match(self, token: str) -> tuple[str, str] | None:
         """(suffix, target) of the longest match, or None, ignoring token guards."""
-        for cut in range(len(token)):
+        for cut in range(max(0, len(token) - self._max_suffix), len(token)):
             hit = self._table.get(token[cut:])
             if hit is None:
                 continue
