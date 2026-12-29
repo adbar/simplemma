@@ -585,3 +585,24 @@ def test_he_acronyms_survive_tokenization() -> None:
 )
 def test_en_inflection_lemmas(form: str, lemma: str) -> None:
     assert lemmatize(form, lang="en") == lemma
+
+
+# Finnish compounds whose first part declines too (#196): local cases.
+_FI_DOUBLE_INFLECTION_CASES = [
+    ("Uudessakaupungissa", "Uusikaupunki"),
+    ("Uudestakaupungista", "Uusikaupunki"),
+    ("Uudellekaupungille", "Uusikaupunki"),
+    ("Uudeltakaupungilta", "Uusikaupunki"),
+    ("Uudeksikaupungiksi", "Uusikaupunki"),
+    ("Uutenakaupunkina", "Uusikaupunki"),
+    ("Uudessakaarlepyyssä", "Uusikaarlepyy"),
+    ("raskaassasarjassa", "raskassarja"),
+    ("kahdessakymmenessä", "kaksikymmentä"),
+    ("kolmessasadassa", "kolmesataa"),
+    ("viidessätuhannessa", "viisituhatta"),
+]
+
+
+@pytest.mark.parametrize("word, expected", _FI_DOUBLE_INFLECTION_CASES)
+def test_fi_double_inflection_local_cases(word: str, expected: str) -> None:
+    assert lemmatize(word, lang="fi") == expected
