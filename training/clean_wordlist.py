@@ -4,33 +4,15 @@ import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
 
-from simplemma.utils import normalize_token
-
-LOOKALIKE_MAP = {
-    "‘": "'",
-    "“": '"',
-    "”": '"',
-}
-# Named escapes: these are invisible as literals.
-STRIP_CHARS = {
-    "\N{ZERO WIDTH NO-BREAK SPACE}",
-    "\N{SOFT HYPHEN}",
-    "\N{ZERO WIDTH SPACE}",
-    "\N{LEFT-TO-RIGHT MARK}",
-    "\N{RIGHT-TO-LEFT MARK}",
-}
+from simplemma.utils import canonicalize_token, normalize_token
 
 _REJECT_CATEGORIES = ("Cc", "Cf", "Cs", "Co", "Cn")
 _ALLOWED_FORMAT = {"\N{ZERO WIDTH NON-JOINER}", "\N{ZERO WIDTH JOINER}"}
 
 
-def canonicalize(text: str) -> str:
-    """normalize_token plus lookalike quote folding and invisible-char stripping."""
-    return "".join(
-        LOOKALIKE_MAP.get(ch, ch)
-        for ch in normalize_token(text)
-        if ch not in STRIP_CHARS
-    )
+def _canon(text: str, langcode: str) -> str:
+    """Runtime key space: canon then NFC, since canon can strand a combining mark."""
+    return normalize_token(canonicalize_token(text, langcode))
 
 
 def check_field(text: str) -> str | None:
@@ -64,21 +46,25 @@ def table_header_pair(key: str, value: str, lang: str) -> bool:
 
 
 def pair_violation(lemma: str, form: str) -> str | None:
-    """Violation reason for a pre-folded layer-file entry, else None."""
+    """Violation reason for a folded override pair, else None."""
     for name, value in (("lemma", lemma), ("form", form)):
         if not value:
             return f"empty {name}"
-        reason = check_field(value)
+        # The tokenizer never yields a spaced form.
+        reason = "space" if " " in value else check_field(value)
         if reason:
             return f"{name} {value!r} rejected ({reason})"
     return None
 
 
-def read_pairs(path: Path) -> dict[str, str]:
+def read_pairs(path: Path, langcode: str) -> dict[str, str]:
     """Strictly load a curated ``lemma<TAB>form`` file into a form to lemma dict.
 
+    Fields are folded to the runtime key space. A missing file is empty.
     Raises ValueError on a malformed row, a bad field or a conflicting form."""
     mapping: dict[str, str] = {}
+    if not path.exists():
+        return mapping
     with open(path, encoding="utf-8") as filehandle:
         for line_no, line in enumerate(filehandle, start=1):
             stripped = line.rstrip("\n")
@@ -89,7 +75,7 @@ def read_pairs(path: Path) -> dict[str, str]:
                 raise ValueError(
                     f"{path}:{line_no}: expected 'lemma<TAB>form', got {stripped!r}"
                 )
-            lemma, form = (normalize_token(part) for part in parts)
+            lemma, form = (_canon(normalize_token(part), langcode) for part in parts)
             reason = pair_violation(lemma, form)
             if reason:
                 raise ValueError(f"{path}:{line_no}: {reason} in {stripped!r}")

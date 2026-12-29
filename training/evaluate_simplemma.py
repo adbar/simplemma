@@ -12,13 +12,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
-from typing import Any
 
 from simplemma import Lemmatizer
 from simplemma.strategies.default import DefaultStrategy
 from simplemma.utils import canonicalize_token
 from training.ud_conllu import (
     UD_SPLITS,
+    Token,
     dataset_name,
     dataset_to_lang,
     iter_word_tokens,
@@ -51,7 +51,7 @@ class Tally:
 
 
 def evaluate_dataset(
-    tokens: Iterable[tuple[str, Any]],
+    tokens: Iterable[tuple[str, Token]],
     lemmatizer: Lemmatizer,
     greedy_lemmatizer: Lemmatizer,
     language: str,

@@ -1,7 +1,7 @@
 """Rebuild a language's runtime form to lemma dictionary from the installed one.
 
-Pipeline: base, overrides, scrub, build normalization, value selfmaps, junk
-filter, frontcode.
+Pipeline: base, overrides, scrub, key aliases, value selfmaps, junk filter,
+frontcode.
 """
 
 import argparse
@@ -18,10 +18,14 @@ from simplemma.strategies.dictionaries.dictionary_factory import (
     _load_dictionary_from_disk,
 )
 from simplemma.tokenizer import simple_tokenizer
-from simplemma.utils import canonicalize_token, normalize_token
-from training.build_lang_config import BUILD_NORMALIZATION, JUNK_ENTRY_PREDICATES
+from simplemma.utils import normalize_token
+from training.build_lang_config import (
+    JUNK_ENTRY_PREDICATES,
+    KEY_ALIASES,
+    Fold,
+)
 from training.clean_wordlist import (
-    canonicalize,
+    _canon,
     check_field,
     read_pairs,
     table_header_pair,
@@ -39,56 +43,14 @@ LOGGER = logging.getLogger(__name__)
 FIELD_PUNCT = re.compile(r"[,:*/\+_]|.+[-־]$|^[-־].+")
 
 
-def _canon(text: str, langcode: str) -> str:
-    """Runtime key space: canon then NFC, since canon can strand a combining mark."""
-    return normalize_token(canonicalize_token(text, langcode))
-
-
-def _layer_entries(path: Path, langcode: str) -> dict[str, str]:
-    """A curated lemma<TAB>form file as a canonicalized form to lemma mapping.
-
-    Entries with a spaced form or lemma are skipped. A missing file is empty."""
-    if not path.exists():
-        return {}
-    pairs = read_pairs(path)
-    spaceless = {
-        form: lemma
-        for form, lemma in pairs.items()
-        if " " not in form and " " not in lemma
-    }
-    if len(spaceless) < len(pairs):
-        LOGGER.info(
-            "%s: skipped %d entries with a spaced form or lemma",
-            path.name,
-            len(pairs) - len(spaceless),
-        )
-    entries: dict[str, str] = {}
-    for form, lemma in spaceless.items():
-        cform = _canon(form, langcode)
-        clemma = _canon(lemma, langcode)
-        if cform in entries and entries[cform] != clemma:
-            raise ValueError(
-                f"{path}: two entries fold to the same canonical form "
-                f"{cform!r} with different lemmas ({entries[cform]!r} vs "
-                f"{clemma!r}) -- reviewed entries must agree once folded "
-                f"to the runtime key space"
-            )
-        entries[cform] = clemma
-    return entries
-
-
-# Wiktionary template placeholders.
-_PLACEHOLDER_VALUES = {"prpers"}
-
-
-def _valid_key(key: str) -> bool:
-    """Key is normalize_token-stable and free of control or mojibake chars."""
-    return normalize_token(key) == key and not check_field(key)
-
-
 def _reachable_key(key: str) -> bool:
-    """_valid_key plus no space or FIELD_PUNCT, for machine sources only."""
-    return _valid_key(key) and " " not in key and not FIELD_PUNCT.search(key)
+    """Normalized key without junk chars, space or FIELD_PUNCT, for machine sources."""
+    return (
+        normalize_token(key) == key
+        and not check_field(key)
+        and " " not in key
+        and not FIELD_PUNCT.search(key)
+    )
 
 
 def _clean_base(base: dict[str, str]) -> dict[str, str]:
@@ -112,32 +74,10 @@ def _junk_entry(key: str, value: str) -> bool:
 
 
 def _scrub(mydict: dict[str, str]) -> dict[str, str]:
-    """Drop invalid keys and junk values, canonicalizing the rest."""
-    out: dict[str, str] = {}
-    dropped_key = fixed_val = dropped_val = 0
-    for k, v in mydict.items():
-        if not _valid_key(k):
-            dropped_key += 1
-            continue
-        nv = canonicalize(v)
-        if (
-            not nv
-            or " " in nv
-            or check_field(nv)
-            or nv in _PLACEHOLDER_VALUES
-            or _junk_entry(k, nv)
-        ):
-            dropped_val += 1
-            continue
-        fixed_val += nv != v
-        out[k] = nv
-    if dropped_key or dropped_val or fixed_val:
-        LOGGER.info(
-            "scrub: dropped %d junk keys, dropped %d junk values, fixed %d values",
-            dropped_key,
-            dropped_val,
-            fixed_val,
-        )
+    """Drop junk entries."""
+    out = {k: v for k, v in mydict.items() if not _junk_entry(k, v)}
+    if len(out) < len(mydict):
+        LOGGER.info("scrub: dropped %d junk entries", len(mydict) - len(out))
     return out
 
 
@@ -179,40 +119,13 @@ def _drop_junk_keys(
     return out
 
 
-_CYRILLIC = re.compile(r"[Ѐ-ӿ]")
-
-
-def _fix_value_scripts(
-    mydict: dict[str, str], table: Mapping[int, str]
-) -> dict[str, str]:
-    """Transliterate a Cyrillic value on a Cyrillic-free key, unless partial."""
+def _add_key_aliases(mydict: dict[str, str], fold: Fold) -> dict[str, str]:
+    """Add a folded-key alias per entry, an existing key is never overwritten."""
     out = dict(mydict)
     for key, value in mydict.items():
-        if _CYRILLIC.search(value) and not _CYRILLIC.search(key):
-            new_value = value.translate(table)
-            if not _CYRILLIC.search(new_value):
-                out[key] = new_value
-    return out
-
-
-def _add_key_aliases(
-    mydict: dict[str, str],
-    table: Mapping[int, int | str | None],
-    *,
-    drop_original: bool = False,
-) -> dict[str, str]:
-    """Add a folded-key alias per entry, or replace the key with `drop_original`.
-
-    An existing exact key is never overwritten."""
-    out = dict(mydict)
-    for key, value in mydict.items():
-        # NFC again: folding can strand a combining mark.
-        alias = normalize_token(key.translate(table))
         # A mark-only key folds to "".
-        if alias and alias != key:
+        if alias := fold(key):
             out.setdefault(alias, value)
-            if drop_original:
-                del out[key]
     return out
 
 
@@ -231,25 +144,6 @@ def _ensure_value_selfmaps(mydict: dict[str, str]) -> dict[str, str]:
     if added:
         LOGGER.info("value selfmaps: added %d identity entries", added)
     return out
-
-
-def _apply_build_normalization(mydict: dict[str, str], langcode: str) -> dict[str, str]:
-    """Apply BUILD_NORMALIZATION[langcode]: value fold, script fix, scrub, key alias."""
-    entry = BUILD_NORMALIZATION.get(langcode)
-    if entry is None:
-        return _scrub(mydict)
-    if entry.value_fold is not None:
-        table = entry.value_fold
-        mydict = {k: normalize_token(v.translate(table)) for k, v in mydict.items()}
-    if entry.value_script_fix is not None:
-        mydict = _fix_value_scripts(mydict, entry.value_script_fix)
-    # After the fold, which can make junk, and before junk can claim a folded key.
-    mydict = _scrub(mydict)
-    if entry.key_alias is not None:
-        mydict = _add_key_aliases(
-            mydict, entry.key_alias, drop_original=entry.drop_folded_keys
-        )
-    return mydict
 
 
 def _shipped_str_dict(langcode: str) -> dict[str, str]:
@@ -293,11 +187,14 @@ def _compose_from_base(
 ) -> dict[str, str]:
     """The pipeline after the base."""
     override_path = (overrides_dir or OVERRIDES_DIR) / f"{langcode}.tsv"
-    overrides = _layer_entries(override_path, langcode)
+    overrides = read_pairs(override_path, langcode)
     mydict = {**base, **overrides}
     if overrides:
         LOGGER.info("%s: override layer applied -> %s entries", langcode, len(mydict))
-    mydict = _apply_build_normalization(mydict, langcode)
+    # Before the aliases, so junk can't claim a folded key.
+    mydict = _scrub(mydict)
+    if langcode in KEY_ALIASES:
+        mydict = _add_key_aliases(mydict, KEY_ALIASES[langcode])
     mydict = _ensure_value_selfmaps(mydict)
     # After selfmaps, so identity keys planted for junk values get dropped too.
     # Reviewed overrides outrank the junk predicates.

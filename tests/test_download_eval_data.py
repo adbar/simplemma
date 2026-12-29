@@ -4,46 +4,16 @@ import tarfile
 import pytest
 
 from training import download_eval_data
-from training.download_eval_data import (
-    _md5,
-    _safe_extract,
-    get_relevant_language_data_folders,
-    treebank_license,
-)
+from training.download_eval_data import _md5, copy_splits
 
 
-def _make_tar(tar_path, members):
-    "members: dict[name, content] or a single (name, content) pair."
-    if isinstance(members, tuple):
-        members = dict([members])
+def _make_tar(tar_path, members: dict[str, bytes]):
     with tarfile.open(tar_path, "w") as tar:
         for name, content in members.items():
             info = tarfile.TarInfo(name=name)
             info.size = len(content)
             tar.addfile(info, io.BytesIO(content))
     return tar_path
-
-
-def test_safe_extract_rejects_traversal(tmp_path):
-    tar_path = _make_tar(tmp_path / "test.tar", ("../escape.txt", b"hello"))
-    dest = tmp_path / "dest"
-    dest.mkdir()
-
-    with (
-        tarfile.open(tar_path) as tar,
-        pytest.raises(ValueError, match="Illegal tar archive entry"),
-    ):
-        _safe_extract(tar, dest)
-
-
-def test_safe_extract_extracts_valid_member(tmp_path):
-    tar_path = _make_tar(tmp_path / "ok.tar", ("data.txt", b"hello"))
-    dest = tmp_path / "dest"
-    dest.mkdir()
-
-    with tarfile.open(tar_path) as tar:
-        _safe_extract(tar, dest)
-    assert (dest / "data.txt").read_bytes() == b"hello"
 
 
 def test_md5(tmp_path):
@@ -65,10 +35,8 @@ DEV = b"# a German treebank line\nKatzen\tKatze\n"
 def _fake_release(tmp_path, monkeypatch, readme: bytes):
     """Patch main() to 'download' a one-treebank release, return the UD folder."""
     clean_folder = tmp_path / "UD"
-    data_folder = clean_folder / "_download"
     monkeypatch.setattr(download_eval_data, "CLEAN_DATA_FOLDER", clean_folder)
-    monkeypatch.setattr(download_eval_data, "DATA_FOLDER", data_folder)
-    monkeypatch.setattr(download_eval_data, "DATA_FILE", data_folder / "ud.tgz")
+    monkeypatch.setattr(download_eval_data, "DATA_FILE", clean_folder / "ud.tgz")
     monkeypatch.setattr(download_eval_data, "UD_SPLITS", clean_folder / "splits")
     monkeypatch.setattr(download_eval_data, "VERSION_FILE", clean_folder / "UD_VERSION")
     monkeypatch.setattr(download_eval_data, "UD_LICENSES", clean_folder / "lic.tsv")
@@ -100,6 +68,7 @@ def test_main_downloads_extracts_and_writes_splits(tmp_path, monkeypatch):
     assert (clean_folder / "splits" / "de_gsd-ud-dev.conllu").read_bytes() == DEV
     assert "sentinel-md5" in (clean_folder / "UD_VERSION").read_text()
     assert (clean_folder / "lic.tsv").read_text() == "de_gsd\tCC BY-SA 4.0\n"
+    assert not (clean_folder / "ud.tgz").exists()
 
 
 def test_main_raises_without_any_license(tmp_path, monkeypatch):
@@ -111,10 +80,8 @@ def test_main_raises_without_any_license(tmp_path, monkeypatch):
 
 def test_main_raises_on_checksum_mismatch(tmp_path, monkeypatch):
     clean_folder = tmp_path / "UD"
-    data_folder = clean_folder / "_download"
     monkeypatch.setattr(download_eval_data, "CLEAN_DATA_FOLDER", clean_folder)
-    monkeypatch.setattr(download_eval_data, "DATA_FOLDER", data_folder)
-    monkeypatch.setattr(download_eval_data, "DATA_FILE", data_folder / "ud.tgz")
+    monkeypatch.setattr(download_eval_data, "DATA_FILE", clean_folder / "ud.tgz")
     monkeypatch.setattr(download_eval_data, "UD_SPLITS", clean_folder / "splits")
     monkeypatch.setattr(download_eval_data, "VERSION_FILE", clean_folder / "UD_VERSION")
 
@@ -128,31 +95,28 @@ def test_main_raises_on_checksum_mismatch(tmp_path, monkeypatch):
         download_eval_data.main()
 
 
-def test_get_relevant_language_data_folders(tmp_path):
-    de_folder = tmp_path / "UD_German-GSD"
-    de_folder.mkdir()
-    (de_folder / "de_gsd-ud-train.conllu").write_text("")
-
-    xx_folder = tmp_path / "UD_Fake-Test"
-    xx_folder.mkdir()
-    (xx_folder / "xx_fake-ud-train.conllu").write_text("")
-
-    # no_nynorsk maps to nn through the override table
-    nn_folder = tmp_path / "UD_Norwegian-Nynorsk"
-    nn_folder.mkdir()
-    (nn_folder / "no_nynorsk-ud-train.conllu").write_text("")
-
-    empty_folder = tmp_path / "UD_Empty-Test"
-    empty_folder.mkdir()
-
-    results = dict(get_relevant_language_data_folders(tmp_path))
-
-    assert results == {"de": de_folder, "nn": nn_folder}
-
-
-def test_treebank_license(tmp_path):
-    assert treebank_license(tmp_path) is None
-    (tmp_path / "README.txt").write_text("Summary\n\nlicense:  CC BY 4.0  \n")
-    assert treebank_license(tmp_path) == "CC BY 4.0"
-    (tmp_path / "README.txt").write_text("License:\n# Changelog\nLicense: CC BY 4.0\n")
-    assert treebank_license(tmp_path) == "CC BY 4.0"
+def test_copy_splits(tmp_path, monkeypatch, caplog):
+    """Supported languages only, flat file names, one license per treebank."""
+    splits = tmp_path / "splits"
+    splits.mkdir()
+    monkeypatch.setattr(download_eval_data, "UD_SPLITS", splits)
+    archive = _make_tar(
+        tmp_path / "ud.tar",
+        {
+            "ud/UD_German-GSD/README.txt": b"License:\n# Log\nlicense:  CC BY 4.0  \n",
+            "ud/UD_German-GSD/de_gsd-ud-train.conllu": TRAIN,
+            "ud/UD_German-GSD/LICENSE.txt": b"License: no\n",
+            "ud/UD_Fake-Test/xx_fake-ud-train.conllu": TRAIN,
+            # no_nynorsk maps to nn through the override table
+            "ud/UD_Norwegian-Nynorsk/no_nynorsk-ud-dev.conllu": DEV,
+            "../../de_escape-ud-test.conllu": DEV,
+        },
+    )
+    assert copy_splits(archive) == {"de_gsd": "CC BY 4.0"}
+    assert sorted(p.name for p in splits.iterdir()) == [
+        "de_escape-ud-test.conllu",
+        "de_gsd-ud-train.conllu",
+        "no_nynorsk-ud-dev.conllu",
+    ]
+    assert not list(tmp_path.parent.glob("de_escape*"))
+    assert "no license line in UD_Norwegian-Nynorsk" in caplog.text

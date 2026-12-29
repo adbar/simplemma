@@ -12,6 +12,7 @@ x.x.x (unreleased)
   and has re-tuned affix lengths for et, fi, hu and ru
 - Hyphenated tokens keep their head (Mail-Clients -> Mail-Client), the joined-form lookup is removed
 - Suffix rules also apply to hyphenated tokens (gramaticko-lexikálních -> gramaticko-lexikální)
+- Tokenizer splits currency signs from single digits (5€ -> 5, €) (#197)
 - German and Russian prefix lists removed (negligible accuracy impact), Ukrainian kept
 - Correction lists fixed and extended for 26 languages, largest gains for is, gd and ru
 - Correction lists and sentence starters only use CC BY, CC BY-SA, CC0 and public-domain treebanks, plus CC BY-NC-SA for grc and la (#191)
@@ -19,8 +20,12 @@ x.x.x (unreleased)
 - Wiktionary refresh: ar and sq rebuilt (sq 0.71 -> 0.82), he, hbs, hu, hy, lv, mk, pl, ru and uk extended
 - English inflection-table headers dropped from Wiktionary data (sq form -> Teuta, lv conjugation -> dzīt),
   31 keys in cs, cy, el, hu, is, la, lv, sl and sq
+- Slovene dictionary: dot-below pitch marks folded like the others (agẹncija -> agencija)
+- Persian adverbs in the correction list keep their tanwin (حتماً)
+- Hebrew geresh and gershayim match ASCII quotes at lookup (דו״ח)
 - Correction lists: et participles, nl compounds without underscore, English irregular verbs and street abbreviations,
   two-way swaps become identities (cs, cy, ga, hu, is, nl, sq, sv)
+- Finnish compounds, numerals and place names with two inflected parts (Uudessakaupungissa -> Uusikaupunki) (#196, #198)
 - Sentence-initial ALL-CAPS dictionary keys are no longer lowercased in ca, de, es, hy, lt, lv, pt and uk (BMW)
 - Evaluation strips gold markers for ar, bg, et, la, nb, nl and nn (README: bg, nb, nn up, nl now includes compounds),
   keeping hyphens shown by the form (et, fi, nl)

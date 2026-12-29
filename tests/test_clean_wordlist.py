@@ -3,19 +3,6 @@ import pytest
 from training import clean_wordlist
 
 
-def test_nfc_normalization() -> None:
-    decomposed = "é"  # e + combining acute
-    assert clean_wordlist.canonicalize(decomposed) == "é"
-
-
-def test_lookalike_canonicalization() -> None:
-    assert clean_wordlist.canonicalize("‘word’") == "'word'"
-
-
-def test_strip_invisible_chars() -> None:
-    assert clean_wordlist.canonicalize("﻿word­​") == "word"
-
-
 def test_check_field_accepts_plain_latin() -> None:
     assert clean_wordlist.check_field("dogs") is None
 
@@ -60,13 +47,13 @@ def test_check_field_rejects_other_format_chars() -> None:
 def test_read_pairs_basic(tmp_path) -> None:
     path = tmp_path / "override.tsv"
     path.write_text("el\tel\nacest\taceste\n", encoding="utf-8")
-    assert clean_wordlist.read_pairs(path) == {"el": "el", "aceste": "acest"}
+    assert clean_wordlist.read_pairs(path, "zz") == {"el": "el", "aceste": "acest"}
 
 
 def test_read_pairs_empty_file(tmp_path) -> None:
     path = tmp_path / "empty.tsv"
     path.write_text("", encoding="utf-8")
-    assert clean_wordlist.read_pairs(path) == {}
+    assert clean_wordlist.read_pairs(path, "zz") == {}
 
 
 def test_read_pairs_nfc_normalizes(tmp_path) -> None:
@@ -74,41 +61,64 @@ def test_read_pairs_nfc_normalizes(tmp_path) -> None:
     decomposed = "café"  # e + combining acute
     path = tmp_path / "nfc.tsv"
     path.write_text(f"{decomposed}\t{decomposed}s\n", encoding="utf-8")
-    assert clean_wordlist.read_pairs(path) == {"cafés": "café"}
+    assert clean_wordlist.read_pairs(path, "zz") == {"cafés": "café"}
 
 
 def test_read_pairs_repeated_identical_pair_is_kept_once(tmp_path) -> None:
     path = tmp_path / "dup.tsv"
     path.write_text("el\tel\nel\tel\n", encoding="utf-8")
-    assert clean_wordlist.read_pairs(path) == {"el": "el"}
+    assert clean_wordlist.read_pairs(path, "zz") == {"el": "el"}
 
 
 def test_read_pairs_raises_on_malformed_row(tmp_path) -> None:
     path = tmp_path / "bad.tsv"
     path.write_text("el\tel\nnotabhere\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"bad\.tsv:2: expected 'lemma<TAB>form'"):
-        clean_wordlist.read_pairs(path)
+        clean_wordlist.read_pairs(path, "zz")
 
 
 def test_read_pairs_raises_on_empty_field(tmp_path) -> None:
     path = tmp_path / "empty_field.tsv"
     path.write_text("el\tel\nlemma\t\n", encoding="utf-8")
     with pytest.raises(ValueError, match="empty"):
-        clean_wordlist.read_pairs(path)
+        clean_wordlist.read_pairs(path, "zz")
 
 
 def test_read_pairs_raises_on_junk_field(tmp_path) -> None:
     path = tmp_path / "junk.tsv"
     path.write_text("el\tel\nbad\tba\x01d\n", encoding="utf-8")
     with pytest.raises(ValueError, match="rejected"):
-        clean_wordlist.read_pairs(path)
+        clean_wordlist.read_pairs(path, "zz")
 
 
 def test_read_pairs_raises_on_conflicting_form(tmp_path) -> None:
     path = tmp_path / "conflict.tsv"
     path.write_text("acest\taceste\nacela\taceste\n", encoding="utf-8")
     with pytest.raises(ValueError, match="maps to both"):
-        clean_wordlist.read_pairs(path)
+        clean_wordlist.read_pairs(path, "zz")
+
+
+def test_read_pairs_raises_on_a_space(tmp_path) -> None:
+    path = tmp_path / "spaced.tsv"
+    path.write_text("top hat\ttop hats\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="space"):
+        clean_wordlist.read_pairs(path, "zz")
+
+
+def test_read_pairs_missing_file_is_empty(tmp_path) -> None:
+    assert clean_wordlist.read_pairs(tmp_path / "zz.tsv", "zz") == {}
+
+
+def test_read_pairs_folds_to_the_runtime_key_space(tmp_path) -> None:
+    """Curly apostrophes and grc grave accents fold, and folded twins must agree."""
+    path = tmp_path / "fold.tsv"
+    path.write_text("do\tdon\u2019t\n", encoding="utf-8")
+    assert clean_wordlist.read_pairs(path, "en") == {"don't": "do"}
+    path.write_text("ἐγώ\tἐγὼ\n", encoding="utf-8")
+    assert clean_wordlist.read_pairs(path, "grc") == {"ἐγώ": "ἐγώ"}
+    path.write_text("ἐγώ\tἐγὼ\nἄλλος\tἐγώ\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="maps to both"):
+        clean_wordlist.read_pairs(path, "grc")
 
 
 @pytest.mark.parametrize(

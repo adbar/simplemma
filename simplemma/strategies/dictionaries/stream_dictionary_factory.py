@@ -3,7 +3,7 @@
 A sparse per-block index lets each lookup decode only one block of records.
 """
 
-from bisect import bisect_right
+from bisect import bisect_left
 from collections.abc import Iterator, Mapping
 
 from . import frontcode
@@ -19,51 +19,46 @@ _BLOCK_SIZE = 32
 class StreamMap(DecodedStrMapping):
     """Read-only str->str view over a front-coded stream, decoded on demand.
 
-    `_firsts` holds each block's first key.
-    `_blocks` holds its (offset, prev_key, prev_value) resume seed.
+    `_blocks` holds each block's (prev_key, prev_value, offset) resume seed.
     """
 
-    __slots__ = ("_data", "_pos", "_rev", "_count", "_firsts", "_blocks")
+    __slots__ = ("_data", "_pos", "_rev", "_count", "_blocks")
 
     def __init__(self, lang: str) -> None:
         self._data = _read_decompressed(lang)
         self._rev, self._count, self._pos = frontcode._read_header(self._data)
 
-        firsts: list[bytes] = []
-        blocks: list[tuple[int, bytes, bytes]] = []
+        self._blocks: list[tuple[bytes, bytes, int]] = []
         prev_key, prev_value = b"", b""
         index = -1
         for index, (record_start, stored_key, stored_value) in enumerate(
             frontcode._iter_records(self._data, self._pos)
         ):
             if index % _BLOCK_SIZE == 0:
-                firsts.append(stored_key)
-                blocks.append((record_start, prev_key, prev_value))
+                self._blocks.append((prev_key, prev_value, record_start))
             prev_key, prev_value = stored_key, stored_value
         # catches a stream ending on a boundary with the wrong record count
         if index + 1 != self._count:
             raise ValueError(frontcode._CORRUPT_STREAM_MSG)
-        self._firsts = firsts
-        self._blocks = blocks
 
     def _lookup(self, key: str) -> str | None:
         target = key.encode()
         if self._rev:
             target = target[::-1]
 
-        block = bisect_right(self._firsts, target) - 1
-        if block < 0:
+        # the only block that can hold target is the last one seeded below it
+        index = bisect_left(self._blocks, (target,)) - 1
+        if index < 0:
             return None
-
-        # sorted keys bound the scan: the next block's first key exceeds target
+        prev_key, prev_value, pos = self._blocks[index]
         for _, stored_key, stored_value in frontcode._iter_records(
-            self._data, *self._blocks[block]
+            self._data, pos, prev_key, prev_value
         ):
-            if stored_key == target:
+            if stored_key >= target:
+                if stored_key > target:
+                    return None
                 value = stored_value[::-1] if self._rev else stored_value
                 return value.decode()
-            if stored_key > target:
-                return None
         return None
 
     def __iter__(self) -> Iterator[str]:

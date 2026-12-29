@@ -14,8 +14,7 @@ from simplemma.strategies.defaultrules.generic import SuffixRules
 from simplemma.strategies.dictionaries.dictionary_factory import (
     DEFAULT_DICTIONARY_FACTORY,
 )
-from simplemma.utils import strip_diacritics
-from training.build_lang_config import BUILD_NORMALIZATION
+from training.build_lang_config import KEY_ALIASES
 
 Cells = dict[tuple[str, str], int]
 Rules = SuffixRules
@@ -26,18 +25,6 @@ SUPPORT_MIN_DEFAULT = 100
 PREC_MIN_DEFAULT = 99.0
 # Mining, scoring and build_rules' min_stem must all agree on this.
 MIN_STEM_CHARS = 2
-
-
-# sl dict keys keep pedagogical tone marks absent from real text.
-# Elsewhere accents are real letters, so folding would hide wrong outputs.
-_ACCENT_FOLD_LANGS = frozenset({"sl"})
-
-
-def output_is_lemma(out: str, gold: str, *, fold_accents: bool = False) -> bool:
-    """True if `out` is the gold lemma, ignoring accents only with `fold_accents`."""
-    if out == gold:
-        return True
-    return fold_accents and strip_diacritics(out) == strip_diacritics(gold)
 
 
 # Mined suffixes are plain text, so any of these signals bad input like "etc.".
@@ -63,12 +50,12 @@ def proxy_dictionary(lang: str) -> dict[str, str]:
     # faster than one lookup per key
     raw = FACTORY.get_dictionary(lang)._dict  # type: ignore[attr-defined]
     d = {k.decode(): v.decode() for k, v in raw.items()}
-    norm = BUILD_NORMALIZATION.get(lang)
-    if norm is None or norm.key_alias is None:
+    fold = KEY_ALIASES.get(lang)
+    if fold is None:
         return d
     alias_born = {}
     for key, value in d.items():
-        alias = key.translate(norm.key_alias)
+        alias = fold(key)
         if alias != key:
             alias_born[alias] = value
     return {f: g for f, g in d.items() if alias_born.get(f) != g}
@@ -80,7 +67,6 @@ def mine(
     prec_min: float = PREC_MIN_DEFAULT,
 ) -> tuple[Cells, dict[str, str]]:
     "Mine suffix->replacement cells, each individually >=prec_min precise."
-    fold = lang in _ACCENT_FOLD_LANGS
     d = proxy_dictionary(lang)
     candidates: Counter[tuple[str, str]] = Counter()
     for f, lemma in d.items():
@@ -117,7 +103,7 @@ def mine(
                 out = f[:-length] + s_to
                 st = stats.setdefault((suffix, s_to), [0, 0])
                 st[0] += 1
-                st[1] += output_is_lemma(out, lemma, fold_accents=fold)
+                st[1] += out == lemma
 
     cells = {
         (sf, st): n
@@ -159,9 +145,7 @@ def _score_cell(
 
 
 def score_cells(
-    rules: Rules,
-    dictionary: dict[str, str],
-    fold_accents: bool = False,
+    rules: Rules, dictionary: dict[str, str]
 ) -> tuple[dict[tuple[str, str], list[int]], list[tuple[str, str, str, str, str]]]:
     """Per-(alt, target) [fired, ok] counts over `dictionary`.
 
@@ -174,8 +158,7 @@ def score_cells(
         if p is None:
             continue
         alt, repl = rules.match(f) or ("", "")
-        good = output_is_lemma(p, lemma, fold_accents=fold_accents)
-        _score_cell(cell_stats, alt, repl, good)
+        _score_cell(cell_stats, alt, repl, p == lemma)
         if p != f and dictionary.get(p) is None:
             nonword.append((f, p, lemma, alt, repl))
     return cell_stats, nonword
@@ -200,14 +183,13 @@ def refine(
     dictionary: dict[str, str],
     prec_min: float = PREC_MIN_DEFAULT,
     support_min: int = SUPPORT_MIN_DEFAULT,
-    fold_accents: bool = False,
 ) -> Rules:
     """Repeatedly drop cells that are imprecise or under-supported once combined.
 
     Combined, a general cell can starve a specific one of its tokens."""
     while True:  # ends: each round drops at least one cell
         rules = build_rules(cells)
-        cell_stats, _ = score_cells(rules, dictionary, fold_accents=fold_accents)
+        cell_stats, _ = score_cells(rules, dictionary)
         bad = set()
         for cell in cells:
             n, ok = cell_stats.get(cell, (0, 0))
@@ -251,8 +233,7 @@ def subsume(rules: Rules, dictionary: dict[str, str]) -> Rules:
 
 def evaluate(lang: str, rules: Rules, dictionary: dict[str, str]) -> None:
     """Print precision, idempotence and coverage of `rules` over the dictionary."""
-    fold = lang in _ACCENT_FOLD_LANGS
-    cell_stats, nonword = score_cells(rules, dictionary, fold_accents=fold)
+    cell_stats, nonword = score_cells(rules, dictionary)
     fired = sum(n for n, _ in cell_stats.values())
     ok = sum(ok2 for _, ok2 in cell_stats.values())
 
@@ -260,10 +241,7 @@ def evaluate(lang: str, rules: Rules, dictionary: dict[str, str]) -> None:
     bad: dict[tuple[str, str], list[tuple[str, str, str]]] = defaultdict(list)
     chain_ex: list[tuple[str, str, str, str]] = []
     for f, p, lemma, alt, repl in nonword:
-        if (
-            not output_is_lemma(p, lemma, fold_accents=fold)
-            and len(bad[(alt, repl)]) < 5
-        ):
+        if p != lemma and len(bad[(alt, repl)]) < 5:
             bad[(alt, repl)].append((f, p, lemma))
         p2 = rules.apply(p)
         if p2 is not None and p2 != p:
@@ -313,7 +291,7 @@ if __name__ == "__main__":
     for language in sys.argv[1:]:
         mined_cells, mined_dict = mine(language)
         trimmed = trim_by_mass(mined_cells)
-        rules = refine(trimmed, mined_dict, fold_accents=language in _ACCENT_FOLD_LANGS)
+        rules = refine(trimmed, mined_dict)
         rules = subsume(rules, mined_dict)
         evaluate(language, rules, mined_dict)
         print()

@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from training.clean_wordlist import table_header_pair, write_pairs
+from training.clean_wordlist import write_pairs
 
 log = logging.getLogger(__name__)
 
@@ -37,8 +37,6 @@ _CROSS_REFERENCE_TAGS = frozenset(
 
 # Junk only on tl verb pages, it tags real forms elsewhere (cy mutation).
 _DROP_UNRECOGNIZED_FORM_LANGS = frozenset({"tl"})
-
-_PLACEHOLDER_FORM = "-"  # marks a form that doesn't exist for this word
 
 # Combining grave/acute only, precomposed Latin/Greek accents are kept.
 _STRESS_MARKS_TABLE = str.maketrans("", "", "̀́")
@@ -106,7 +104,8 @@ def _extract_pairs_raw(entry: dict[str, Any]) -> Iterator[tuple[str, str]]:
     for form in entry.get("forms", ()):
         word_form = form.get("form")
         tags = form.get("tags", ())
-        if not word_form or word_form == _PLACEHOLDER_FORM:
+        # "-" marks a missing form, not a paradigm.
+        if not word_form or word_form == "-":
             continue
         if _UNCONDITIONAL_DROP_TAGS.intersection(tags) or (
             drop_unrecognized and "error-unrecognized-form" in tags
@@ -114,8 +113,6 @@ def _extract_pairs_raw(entry: dict[str, Any]) -> Iterator[tuple[str, str]]:
             dropped_junk = True
             continue
         if word_form != word and _CROSS_REFERENCE_TAGS.intersection(tags):
-            continue
-        if table_header_pair(word_form, word, lang_code or ""):
             continue
         for variant in _expand_optional_group(word_form):
             yield (norm_word, _normalize(variant, fold))

@@ -181,7 +181,7 @@ def test_resolve_overrides_skips_letterless_lemmas():
 
 
 def test_resolve_overrides_skips_unshippable_pairs():
-    """Kept pairs must survive read_pairs and _layer_entries."""
+    """Kept pairs must survive read_pairs."""
     counts = {
         "c.q.": {"casu quo": 9},
         "a priori": {"apriori": 9},

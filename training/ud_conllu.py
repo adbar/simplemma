@@ -4,10 +4,8 @@ import logging
 import re
 import sys
 from collections.abc import Iterable, Iterator
-from pathlib import Path
-from typing import Any
-
-from conllu import parse_incr
+from pathlib import Path, PurePath
+from typing import TypedDict
 
 from simplemma.utils import canonicalize_token, normalize_token
 
@@ -31,7 +29,7 @@ def dataset_to_lang(dataset_name: str) -> str:
     return DATASET_LANG_OVERRIDES.get(dataset_name, dataset_name.split("_", 1)[0])
 
 
-def dataset_name(path: Path) -> str:
+def dataset_name(path: PurePath) -> str:
     """Dataset name of a ``{dataset}-ud-{split}.conllu`` file (``ro_rrt``)."""
     return path.name.split("-ud-", 1)[0]
 
@@ -180,29 +178,36 @@ def _strip_compound_markers(lemma: str, form: str, separator: str) -> str:
     return head + joined + tail
 
 
-def iter_word_tokens_in_sentences(
-    sentences: Iterable[Any], lang: str
-) -> Iterator[tuple[str, Any]]:
-    """Yield (form, token) for word tokens, lowercasing sentence-initial forms.
+class Token(TypedDict):
+    """A word token: `lemma` is cleaned for scoring, `gold` keeps its markers."""
 
-    Normalizes token["form"] and token["lemma"] in place, the unnormalized lemma
-    stays in token["gold"] (after ko_gold_lemma for ko)."""
-    for tokens in sentences:
-        for token in tokens:
-            token_id = token["id"]
-            # ar_nyuad ships "_" forms with real lemmas.
-            if not isinstance(token_id, int) or "_" in (token["form"], token["lemma"]):
-                continue
-            token["form"] = normalize_token(_strip_mwt_artifact(token["form"]))
-            if lang == "ko" and token.get("xpos"):
-                token["lemma"] = ko_gold_lemma(token["lemma"], token["xpos"])
-            token["gold"] = token["lemma"]
-            token["lemma"] = canon_lemma(token["lemma"], token["form"], lang)
-            form = token["form"].lower() if token_id == 1 else token["form"]
-            yield form, token
+    form: str
+    gold: str
+    lemma: str
+    upos: str
+    feats: dict[str, str]
 
 
-def iter_word_tokens(path: Path, lang: str) -> Iterator[tuple[str, Any]]:
-    """iter_word_tokens_in_sentences over the conllu file at `path`."""
+def iter_word_tokens(path: Path, lang: str) -> Iterator[tuple[str, Token]]:
+    """Yield (form, token) for word tokens, lowercasing sentence-initial forms."""
     with open(path, encoding="utf-8") as filehandle:
-        yield from iter_word_tokens_in_sentences(parse_incr(filehandle), lang)
+        for line in filehandle:
+            token_id, *columns = line.split("\t", 6)
+            # Skips comments, blank lines, MWT spans (1-2) and empty nodes (1.1).
+            if not token_id.isdigit():
+                continue
+            form, gold, upos, xpos, feats = columns[:5]
+            # ar_nyuad ships "_" forms with real lemmas.
+            if "_" in (form, gold):
+                continue
+            form = normalize_token(_strip_mwt_artifact(form))
+            if lang == "ko" and xpos != "_":
+                gold = ko_gold_lemma(gold, xpos)
+            token = Token(
+                form=form,
+                gold=gold,
+                lemma=canon_lemma(gold, form, lang),
+                upos=upos,
+                feats=dict(f.split("=", 1) for f in feats.split("|") if "=" in f),
+            )
+            yield form.lower() if token_id == "1" else form, token

@@ -73,7 +73,11 @@ def test_per_language_tables_reference_supported_languages() -> None:
     from simplemma.strategies.greedy_dictionary_lookup import MIN_LENGTH_OVERRIDES
     from simplemma.strategies.morpheme_decomposition import MORPHEME_LANGS
     from simplemma.utils import CANON_LANGS
-    from training.build_lang_config import BUILD_NORMALIZATION, JUNK_ENTRY_PREDICATES
+    from training.build_lang_config import (
+        JUNK_ENTRY_PREDICATES,
+        KEY_ALIASES,
+        LIST_FOLDS,
+    )
     from training.dictionary_builder import FRONTCODE_REVERSE_KEY_LANGS, OVERRIDES_DIR
     from training.kaikki_to_tsv import _STEM_KEY_ENDINGS
     from training.ud_conllu import (
@@ -100,8 +104,9 @@ def test_per_language_tables_reference_supported_languages() -> None:
         "MIN_LENGTH_OVERRIDES": MIN_LENGTH_OVERRIDES,
         "MORPHEME_LANGS": MORPHEME_LANGS,
         "CANON_LANGS": CANON_LANGS,
-        "BUILD_NORMALIZATION": BUILD_NORMALIZATION,
         "JUNK_ENTRY_PREDICATES": JUNK_ENTRY_PREDICATES,
+        "KEY_ALIASES": KEY_ALIASES,
+        "LIST_FOLDS": LIST_FOLDS,
         "FRONTCODE_REVERSE_KEY_LANGS": FRONTCODE_REVERSE_KEY_LANGS,
         "_STEM_KEY_ENDINGS": _STEM_KEY_ENDINGS,
         "IDENTITY_SOFT_LANGS": IDENTITY_SOFT_LANGS,

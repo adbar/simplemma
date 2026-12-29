@@ -1,14 +1,13 @@
 import logging
 
 import pytest
-from conllu import parse
 
 from training import ud_conllu
 from training.ud_conllu import (
     allowed_license,
     canon_lemma,
     dataset_to_lang,
-    iter_word_tokens_in_sentences,
+    iter_word_tokens,
     ko_gold_lemma,
     licensed_treebanks,
     read_licenses,
@@ -27,27 +26,36 @@ CONLLU = (
 )
 
 
-def test_iter_word_tokens_skips_mwt_and_empty_nodes():
-    forms = [f for f, _ in iter_word_tokens_in_sentences(parse(CONLLU), "en")]
+@pytest.fixture
+def read(tmp_path):
+    """Read CoNLL-U text through iter_word_tokens."""
+
+    def _read(text: str, lang: str):
+        path = tmp_path / "x.conllu"
+        path.write_text(text, encoding="utf-8")
+        return list(iter_word_tokens(path, lang))
+
+    return _read
+
+
+def test_iter_word_tokens_skips_mwt_and_empty_nodes(read):
+    forms = [f for f, _ in read(CONLLU, "en")]
     assert forms == ["do", "not", "know", "it"]
 
 
-def test_iter_word_tokens_lowercases_sentence_initial_only():
-    forms = dict(
-        (t["id"], f) for f, t in iter_word_tokens_in_sentences(parse(CONLLU), "en")
-    )
-    assert forms[1] == "do"
-    assert forms[3] == "know"
+def test_iter_word_tokens_lowercases_sentence_initial_only(read):
+    text = CONLLU.replace("know\tknow", "Know\tknow")
+    assert [f for f, _ in read(text, "en")] == ["do", "not", "Know", "it"]
 
 
-def test_iter_word_tokens_canonicalizes_lemma_for_lang():
-    """The gold lemma, not the form, is canonicalized for lang in place."""
+def test_iter_word_tokens_canonicalizes_lemma_for_lang(read):
+    """The gold lemma, not the form, is canonicalized for lang."""
     conllu = "1\tكتاب\tكِتَاب\tNOUN\t_\t_\t0\troot\t_\t_\n\n"
-    ((form, token),) = list(iter_word_tokens_in_sentences(parse(conllu), "ar"))
+    ((form, token),) = read(conllu, "ar")
     assert token["lemma"] == "كتاب"  # vocalization stripped
     assert form == "كتاب"
     # no-op without a canon table
-    ((_, token2),) = list(iter_word_tokens_in_sentences(parse(conllu), "en"))
+    ((_, token2),) = read(conllu, "en")
     assert token2["lemma"] == "كِتَاب"
 
 
@@ -59,37 +67,48 @@ MWT_ARTIFACT_CONLLU = (
 )
 
 
-def test_iter_word_tokens_strips_mwt_artifact_from_form_and_lemma():
-    results = list(iter_word_tokens_in_sentences(parse(MWT_ARTIFACT_CONLLU), "he"))
+def test_iter_word_tokens_strips_mwt_artifact_from_form_and_lemma(read):
+    results = read(MWT_ARTIFACT_CONLLU, "he")
     forms = [f for f, _ in results]
     lemmas = [t["lemma"] for _, t in results]
     assert forms == ["ש", "יכולת"]
     assert lemmas == ["ש", "יכולת"]
 
 
-def test_iter_word_tokens_mutates_token_form_in_place():
-    """Readers of token["form"] see the stripped value too."""
-    _, token = next(iter_word_tokens_in_sentences(parse(MWT_ARTIFACT_CONLLU), "he"))
-    assert token["form"] == "ש"
+def test_iter_word_tokens_token_fields(read):
+    """token["form"] is stripped too, comments are skipped and feats are parsed."""
+    text = "# text = 1\n1\tש_\tש_\tVERB\t_\tMood=Ind|VerbForm=Part\t0\troot\t_\t_\n\n"
+    assert read(text, "he") == [
+        (
+            "ש",
+            {
+                "form": "ש",
+                "gold": "ש_",
+                "lemma": "ש",
+                "upos": "VERB",
+                "feats": {"Mood": "Ind", "VerbForm": "Part"},
+            },
+        )
+    ]
 
 
-def test_iter_word_tokens_null_marker_unaffected_by_strip():
+def test_iter_word_tokens_null_marker_unaffected_by_strip(read):
     """The CoNLL-U null value '_' is not an artifact and stays untouched."""
-    forms = [f for f, _ in iter_word_tokens_in_sentences(parse(CONLLU), "en")]
+    forms = [f for f, _ in read(CONLLU, "en")]
     assert forms == ["do", "not", "know", "it"]
 
 
-def test_iter_word_tokens_underscore_run_form_survives():
+def test_iter_word_tokens_underscore_run_form_survives(read):
     """An underscore-run PUNCT token must not strip to an empty form."""
     conllu = "1\t____\t____\tPUNCT\t_\t_\t0\tpunct\t_\t_\n\n"
-    (form, token), *_ = iter_word_tokens_in_sentences(parse(conllu), "et")
+    ((form, token),) = read(conllu, "et")
     assert form == "____" and token["lemma"] == "____"
 
 
-def test_iter_word_tokens_skips_null_form():
+def test_iter_word_tokens_skips_null_form(read):
     """ar_nyuad ships '_' forms with real lemmas."""
     conllu = "1\t_\tكتاب\tNOUN\t_\t_\t0\troot\t_\t_\n\n"
-    assert list(iter_word_tokens_in_sentences(parse(conllu), "ar")) == []
+    assert read(conllu, "ar") == []
 
 
 def test_read_licenses(tmp_path):
@@ -225,12 +244,12 @@ def test_ko_gold_lemma():
     assert ko_gold_lemma("이+다", "jp+ef") == "이다"
 
 
-def test_iter_word_tokens_ko_gold():
+def test_iter_word_tokens_ko_gold(read):
     conllu = "1\t학교에서\t학교+에서\tNOUN\tncn+jca\t_\t0\troot\t_\t_\n\n"
-    ((_, token),) = list(iter_word_tokens_in_sentences(parse(conllu), "ko"))
+    ((_, token),) = read(conllu, "ko")
     assert token["lemma"] == "학교"
-    ((_, token),) = list(iter_word_tokens_in_sentences(parse(conllu), "en"))
+    ((_, token),) = read(conllu, "en")
     assert token["lemma"] == "학교+에서"
     conllu = "1\t학교에서\t학교+에서\tNOUN\t_\t_\t0\troot\t_\t_\n\n"
-    ((_, token),) = list(iter_word_tokens_in_sentences(parse(conllu), "ko"))
+    ((_, token),) = read(conllu, "ko")
     assert token["lemma"] == "학교+에서"
